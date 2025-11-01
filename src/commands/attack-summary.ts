@@ -1,60 +1,70 @@
-import { AllTypes, Neutral, Type } from "../model/types";
-import { Pokemon, pokemonTypes } from "../model/pokemon.model";
-
-import { multiplierToPercentage } from "../utils";
+import { AllTypes, Neutral, Type, TypedMultiplier } from "../model/types";
+import { Pokemon, isTyped, pokemonTypes } from "../model/pokemon.model";
+import { multiplierToPercentage, toOffset, toTypesString } from "../utils";
 
 type Percentage = string;
 type AttackSummary = Record<Percentage, Type[]>;
 
 export interface AttackReport {
-    type: Type;
+    types: Type[];
     multiplier: number;
 }
 
 /**
  * Summary of the performance of a particular Pokemon's attack of a particular type.
  */
-export function attackSummary(pokemon: Pokemon, attack: Type, withOffset: boolean) {
+export function attackSummary(source: Pokemon, attack: Type, withOffset = false) {
     const summary: AttackSummary = {};
     for(const type of AllTypes) {
-        const multiplier = attackMultiplierForType(pokemon, attack, type, withOffset);
-        const percentage = multiplierToPercentage(multiplier);
+        const enemy: Pokemon = {type1: type};
+        const multiplier = attackMultiplier(attack, source, enemy);
 
-        if(!(percentage in summary)) summary[percentage] = [type];
-        else summary[percentage].push(type);
+        if(!withOffset || multiplier === 0) {
+            const percentage = multiplierToPercentage(multiplier);
+            addToAttackSummary(summary, percentage, type);
+        } else {
+            const enemyMultiplier = attackMultiplier(type, enemy, source);
+            const offset = toOffset(multiplier, enemyMultiplier);
+            addToAttackSummary(summary, offset, type);
+        }
     }
 
     return summary;
 }
 
-function attackMultiplierForType(pokemon: Pokemon, attack: Type, enemyType: Type, withOffset: boolean) {
-    const enemy: Pokemon = {type1: enemyType};
-    const multiplier = attackMultiplier(attack, enemy);
-    if(!withOffset) return multiplier;
-
-    const enemyMultiplier = findBestPokemonTypedAttack(enemy, pokemon);
-    return multiplier - enemyMultiplier.multiplier;
+function addToAttackSummary(summary: AttackSummary, label: string, type: Type) {
+    if(!(label in summary)) summary[label] = [type];
+    else summary[label].push(type);
 }
 
-export function attackMultiplier(attack: Type, pokemon: Pokemon): number {
-    const e1 = pokemon.type1.effective[attack.name] || Neutral;
-    const e2 = pokemon.type2?.effective[attack.name] || Neutral;
+export function attackMultiplier(attack: Type, source: Pokemon, target: Pokemon): number {
+    const {type1, type2} = target;
     
+    const e1 = attack.effective[type1.name] || Neutral;
+    let multipler = e1.multipler;
+
+    if(isTyped(attack, source)) multipler *= TypedMultiplier;
+
+    if(!type2) return multipler;
+
+    const e2 = attack.effective[type2.name] || Neutral;
     return e1.multipler * e2.multipler;
 }
 
-export function findBestPokemonTypedAttack(p1: Pokemon, p2: Pokemon): AttackReport {
-    const types = pokemonTypes(p1);
-    return findBestAttack(types, p2);
+export function findBestPokemonTypedAttacks(source: Pokemon, target: Pokemon): AttackReport {
+    const types = pokemonTypes(source);
+    return findBestAttacks(types, source, target);
 }
 
-export function findBestAttack(types: Type[], pokemon: Pokemon): AttackReport {
-    const highest = {type: types[0], multiplier: attackMultiplier(types[0], pokemon)};
+export function findBestAttacks(types: Type[], source: Pokemon, target: Pokemon): AttackReport {
+    const highest: AttackReport = {types: [], multiplier: 1};
     for(const type of types) {
-        const multipler = attackMultiplier(type, pokemon);
+        const multipler = attackMultiplier(type, source, target);
         if(multipler > highest.multiplier) {
-            highest.type = type;
+            highest.types = [type];
             highest.multiplier = multipler;
+        } else if(multipler === highest.multiplier) {
+            highest.types.push(type);
         }
     }
 
@@ -64,7 +74,7 @@ export function findBestAttack(types: Type[], pokemon: Pokemon): AttackReport {
 export function printAttackSummary(summary: AttackSummary) {
     for(const percentage in summary) {
         const types = summary[percentage];
-        const typesString = types.join(', ');
+        const typesString = toTypesString(types);
 
         console.info(`${percentage} - ${typesString}`);
     }

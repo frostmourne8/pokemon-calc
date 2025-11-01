@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 
 import { AllTypes, TypeName, printTypes, toType } from "./model/types";
+import { Pokemon, formatPokemon } from "./model/pokemon.model";
 import { attackSummary, printAttackSummary } from "./commands/attack-summary";
+import { battleSummary, printBattleSummary } from "./commands/battle-summary";
 
 import { Command } from "commander";
-import { Pokemon } from "./model/pokemon.model";
+import { toPokemon } from "./utils";
 
 const program = new Command();
 
@@ -20,18 +22,32 @@ program
     printTypes(AllTypes);
   });
 
-// Single Summary
+// Attack Summary
 program
-  .command("attack <a> <b> [c]")
-  .description("Generate a summary for a single pokemon")
-  .action((a: TypeName, b: TypeName, c?: TypeName) => {
-    const type1 = toType(a);
-    const type2 = c ? toType(b) : undefined;
-    const attackType = c ? toType(c): toType(b);
-    const pokemon: Pokemon = {type1, type2};
+  .command("attack <a> <b>")
+  .description("Generate a summary for a pokemon attacking with a type")
+  .option("-o, --offsets", "Show with enemy attack offsets")
+  .action((a: string, b: TypeName, options: {offsets: boolean}) => {
+    const attackType = toType(b);
+    const pokemon = toPokemon(a);
 
-    const summary = attackSummary(pokemon, attackType, true);
+    console.info(`${formatPokemon(pokemon)} attacking with ${attackType.name}`);
+
+    const summary = attackSummary(pokemon, attackType, options.offsets);
     printAttackSummary(summary);
+  });
+
+program
+  .command("battle <a> <b>")
+  .description("Generate a summary for a pokemon attacking with a type")
+  .action((a: string, b: TypeName, options: {offsets: boolean}) => {
+    const pokemon1 = toPokemon(a);
+    const pokemon2 = toPokemon(b);
+
+    console.info(`${formatPokemon(pokemon1)} battling against ${formatPokemon(pokemon2)}\n`);
+
+    const summary = battleSummary(pokemon1, pokemon2);
+    printBattleSummary(summary);
   });
 
 // Parse CLI arguments

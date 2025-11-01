@@ -11,3 +11,16 @@ export function pokemonTypes(pokemon: Pokemon): Type[] {
 
     return types;
 }
+
+export function isTyped(attack: Type, source: Pokemon) {
+    if(source.type1 === attack) return true;
+    if(source.type2 === attack) return true;
+
+    return false;
+}
+
+ export function formatPokemon(pokemon: Pokemon): string {
+    const {type1, type2} = pokemon;
+    if(type2) return `${type1.name}/${type2.name}`;
+    else return type1.name;
+ }

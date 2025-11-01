@@ -39,7 +39,7 @@ export const Weak: Effectiveness = {
 
 export const Neutral: Effectiveness = {
     name: 'Neutral',
-    multipler: 0
+    multipler: 1
 }
 
 export const Immune: Effectiveness = {
@@ -295,7 +295,7 @@ export const Types: Record<TypeName, Type> = AllTypes.reduce((acc, type) => {
 
 export function toType(name: string): Type {
     const type = Types[name];
-    if(!type) throw new Error(`No type with name ${name}`);
+    if(typeof type === 'undefined') throw new Error(`No type found with name ${name}`);
 
     return type;
 }
