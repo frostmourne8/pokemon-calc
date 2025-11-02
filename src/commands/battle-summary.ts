@@ -1,5 +1,5 @@
 import { AttackReport, findBestAttacks, findBestPokemonTypedAttacks } from "./attack-summary";
-import { multiplierToPercentage, toOffset, toTypesString } from "../utils";
+import { calculateOffet, formatOffset, multiplierToPercentage, toTypesString } from "../utils";
 
 import { AllTypes } from "../model/types";
 import { Pokemon } from "../model/pokemon.model";
@@ -33,8 +33,8 @@ export function printBattleSummary(summary: BattleSummary) {
     const scariestTypedAttacksPercentage = multiplierToPercentage(scariestTypedAttacks.multiplier);
     const scariestTypedAttackTypes = toTypesString(scariestTypedAttacks.types);
 
-    const attackOffset = toOffset(bestAttacks.multiplier, scariestAttacks.multiplier);
-    const typedAttackOffset = toOffset(bestTypedAttacks.multiplier, scariestTypedAttacks.multiplier);
+    const attackOffset = calculateOffet(bestAttacks.multiplier, scariestAttacks.multiplier);
+    const typedAttackOffset = calculateOffet(bestTypedAttacks.multiplier, scariestTypedAttacks.multiplier);
 
     console.info(`Best Attacks [${bestAttacksPercentage}]: ${bestAttackTypes}`);
     console.info(`Best Typed Attacks [${multiplierToPercentage(bestTypedAttacks.multiplier)}]: ${toTypesString(bestTypedAttacks.types)} `);
@@ -42,6 +42,6 @@ export function printBattleSummary(summary: BattleSummary) {
     console.info(`Scariest Attacks [${scariestAttacksPercentage}]: ${scariestAttackTypes}`);
     console.info(`Scariest Typed Attack [${scariestTypedAttacksPercentage}]: ${scariestTypedAttackTypes}`);
     console.info('');
-    console.info(`Attack Offset: ${attackOffset}`);
-    console.info(`Typed Attack Offset: ${typedAttackOffset}`);
+    console.info(`Attack Offset: ${formatOffset(attackOffset)}`);
+    console.info(`Typed Attack Offset: ${formatOffset(typedAttackOffset)}`);
 }

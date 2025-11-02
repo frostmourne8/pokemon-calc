@@ -19,13 +19,30 @@ export function multiplierToPercentage(multiplier: number): string {
     return formatPercentage(multiplier);
 }
 
-export function toOffset(multiplier: number, enemyMultiplier: number): string {
-    if(multiplier === 0) return 'Immune';
-    const offset = multiplier / enemyMultiplier;
+export function calculateOffet(sourceMultiplier: number, targetMultiplier: number): number {
+    if(sourceMultiplier === targetMultiplier) return 0;
+    return sourceMultiplier / targetMultiplier;
+}
+
+export function formatOffset(offset: number): string {
+    if(Number.isNaN(offset)) return 'Impossible';
+    if(!Number.isFinite(offset)) return 'Invincible';
+    if(offset === 0) return 'Even';
+
     return formatPercentage(offset);
 }
 
+export type Row = {label: string, value: string};
+export function sortAndPrintRows(rows: Row[]) {
+    const sorted = rows.sort((a, b) => a.label.localeCompare(b.label));
+    for(const {label, value} of sorted) {
+        console.info(`${label} - ${value}`);
+    }
+}
+
 function formatPercentage(multiplier: number): string {
+    if(multiplier === 0) console.info('IT IS ZERO!');
+
     const percent = (multiplier - 1) * 100;
     const prefix = (multiplier - 1) > 0 ? '+' : '';
 

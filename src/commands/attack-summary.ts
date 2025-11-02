@@ -1,40 +1,77 @@
 import { AllTypes, Neutral, Type, TypedMultiplier } from "../model/types";
 import { Pokemon, isTyped, pokemonTypes } from "../model/pokemon.model";
-import { multiplierToPercentage, toOffset, toTypesString } from "../utils";
+import { Row, calculateOffet, formatOffset, multiplierToPercentage, sortAndPrintRows, toTypesString } from "../utils";
 
-type Percentage = string;
-type AttackSummary = Record<Percentage, Type[]>;
+type AttackSummary = Record<number, Type[]>;
 
 export interface AttackReport {
     types: Type[];
     multiplier: number;
 }
 
+export interface BestAttackReport {
+    type: Type;
+    offset: number;
+}
+
 /**
  * Summary of the performance of a particular Pokemon's attack of a particular type.
  */
-export function attackSummary(source: Pokemon, attack: Type, withOffset = false) {
+export function attackSummary(source: Pokemon, attacks: Type[]) {
     const summary: AttackSummary = {};
     for(const type of AllTypes) {
-        const enemy: Pokemon = {type1: type};
-        const multiplier = attackMultiplier(attack, source, enemy);
-
-        if(!withOffset || multiplier === 0) {
-            const percentage = multiplierToPercentage(multiplier);
-            addToAttackSummary(summary, percentage, type);
-        } else {
-            const enemyMultiplier = attackMultiplier(type, enemy, source);
-            const offset = toOffset(multiplier, enemyMultiplier);
-            addToAttackSummary(summary, offset, type);
-        }
+        const multiplier = bestAttackMultiplier(source, type, attacks);
+        addToAttackSummary(summary, multiplier, type);
     }
 
     return summary;
 }
 
-function addToAttackSummary(summary: AttackSummary, label: string, type: Type) {
-    if(!(label in summary)) summary[label] = [type];
-    else summary[label].push(type);
+export function attackOffsetsSummary(source: Pokemon, attacks: Type[]) {
+    const summary: AttackSummary = {};
+    for(const type of AllTypes) {
+        const offset = bestAttackOffset(source, type, attacks);
+        addToAttackSummary(summary, offset, type);
+    }
+
+    return summary;
+}
+
+function calcMultiplierForAttack(source: Pokemon, target: Type, attack: Type) {
+    const enemy: Pokemon = {type1: target};
+    return attackMultiplier(attack, source, enemy);
+}
+
+function bestAttackMultiplier(source: Pokemon, target: Type, attacks: Type[]) {
+    let highest = Number.NEGATIVE_INFINITY;
+    for(const attack of attacks) {
+        const multipler = calcMultiplierForAttack(source, target, attack);
+        if(multipler > highest) highest = multipler;
+    }
+
+    return highest;
+}
+
+function calcOffsetForAttack(source: Pokemon, target: Type, attack: Type) {
+    const enemy: Pokemon = {type1: target};
+    const multiplier = attackMultiplier(attack, source, enemy);
+    const enemyMultiplier = attackMultiplier(target, enemy, source);
+    return calculateOffet(multiplier, enemyMultiplier);
+}
+
+function bestAttackOffset(source: Pokemon, target: Type, attacks: Type[]) {
+    let highest = Number.NEGATIVE_INFINITY;
+    for(const attack of attacks) {
+        const offset = calcOffsetForAttack(source, target, attack);
+        if(offset > highest) highest = offset;
+    }
+
+    return highest;
+}
+
+function addToAttackSummary(summary: AttackSummary, multiplier: number, type: Type) {
+    if(!(multiplier in summary)) summary[multiplier] = [type];
+    else summary[multiplier].push(type);
 }
 
 export function attackMultiplier(attack: Type, source: Pokemon, target: Pokemon): number {
@@ -72,10 +109,27 @@ export function findBestAttacks(types: Type[], source: Pokemon, target: Pokemon)
 }
 
 export function printAttackSummary(summary: AttackSummary) {
-    for(const percentage in summary) {
-        const types = summary[percentage];
-        const typesString = toTypesString(types);
+    const rows: Row[] = [];
+    for(const key in summary) {
+        const multiplier = Number(key);
+        const typesString = toTypesString(summary[key]);
+        const label = multiplierToPercentage(multiplier);
 
-        console.info(`${percentage} - ${typesString}`);
+        rows.push({label, value: typesString});
     }
+
+    sortAndPrintRows(rows);
+}
+
+export function printAttackOffsetSummary(summary: AttackSummary) {
+    const rows: Row[] = [];
+    for(const key in summary) {
+        const offset = Number(key);
+        const typesString = toTypesString(summary[key]);
+        const label = formatOffset(offset);
+
+        rows.push({label, value: typesString});
+    }
+
+    sortAndPrintRows(rows);
 }

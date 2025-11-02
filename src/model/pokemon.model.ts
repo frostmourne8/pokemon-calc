@@ -1,4 +1,4 @@
-import { Type } from "./types";
+import { Neutral, Type } from "./types";
 
 export interface Pokemon {
     type1: Type;
@@ -23,4 +23,9 @@ export function isTyped(attack: Type, source: Pokemon) {
     const {type1, type2} = pokemon;
     if(type2) return `${type1.name}/${type2.name}`;
     else return type1.name;
+ }
+
+ export function getEffectiveness(target: Type | undefined, attack: Type) {
+    if(typeof target === 'undefined') return Neutral;
+    return attack.effective[target.name] || Neutral;
  }

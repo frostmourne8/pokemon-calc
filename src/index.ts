@@ -2,8 +2,9 @@
 
 import { AllTypes, TypeName, printTypes, toType } from "./model/types";
 import { Pokemon, formatPokemon } from "./model/pokemon.model";
-import { attackSummary, printAttackSummary } from "./commands/attack-summary";
+import { attackOffsetsSummary, attackSummary, printAttackOffsetSummary, printAttackSummary } from "./commands/attack-summary";
 import { battleSummary, printBattleSummary } from "./commands/battle-summary";
+import { pokemonSummary, printPokemonSummary } from "./commands/pokemon-summary";
 
 import { Command } from "commander";
 import { toPokemon } from "./utils";
@@ -32,15 +33,21 @@ program
     const pokemon = toPokemon(a);
 
     console.info(`${formatPokemon(pokemon)} attacking with ${attackType.name}`);
-
-    const summary = attackSummary(pokemon, attackType, options.offsets);
-    printAttackSummary(summary);
+    
+    if(options.offsets) {
+        console.info('With Offsets\n');
+        const summary = attackOffsetsSummary(pokemon, [attackType]);
+        printAttackOffsetSummary(summary);
+    } else {
+        const summary = attackSummary(pokemon, [attackType]);
+        printAttackSummary(summary);
+    }
   });
 
 program
   .command("battle <a> <b>")
   .description("Generate a summary for a pokemon attacking with a type")
-  .action((a: string, b: TypeName, options: {offsets: boolean}) => {
+  .action((a: string, b: string) => {
     const pokemon1 = toPokemon(a);
     const pokemon2 = toPokemon(b);
 
@@ -48,6 +55,42 @@ program
 
     const summary = battleSummary(pokemon1, pokemon2);
     printBattleSummary(summary);
+  });
+
+const DEFAULT_UPPER_OFFSET = 3;
+const DEFAULT_LOWER_OFFSET = .5;
+
+program
+  .command("pokemon <a>")
+  .description("Generate a summary for a pokemon")
+  .option("-u, --upper <value>", "The lower bound of offsets deemed good", Number)
+  .option("-l, --lower <value>", "The uppper bound of offsets deemed bad", Number)
+  .action((a: string, options: {upper?: number, lower?: number}) => {
+    const pokemon = toPokemon(a);
+    console.info(`${formatPokemon(pokemon)} Summary\n`);
+
+    const upper = options.upper || DEFAULT_UPPER_OFFSET;
+    const lower = options.lower || DEFAULT_LOWER_OFFSET;
+
+    const summary = pokemonSummary(pokemon, upper, lower);
+    printPokemonSummary(summary);
+  });
+
+program
+  .command("team <pokemon...>")
+  .option("-u, --upper <value>", "The lower bound of offsets deemed good", Number)
+  .option("-l, --lower <value>", "The uppper bound of offsets deemed bad", Number)
+  .description("Generate a summary for a pokemon team")
+  .action((pokemonTeam: string[], options: {upper?: number, lower?: number}) => {
+    const team = pokemonTeam.map(toPokemon);
+    console.info(`Pokemon Team Summary`);
+    console.info(team.map(formatPokemon).join(', '));
+    console.info('==================================\n');
+
+    const upper = options.upper || DEFAULT_UPPER_OFFSET;
+    const lower = options.lower || DEFAULT_LOWER_OFFSET;
+
+    
   });
 
 // Parse CLI arguments

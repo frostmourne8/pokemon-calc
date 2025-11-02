@@ -10,7 +10,7 @@
             "name": "Run TSX script",
             "runtimeExecutable": "pnpm",
             "runtimeArgs": ["tsx", "src/index.ts"],
-            "args": ["attack", "Poi", "Dra", "Ele"],
+            "args": ["attack", "Ice/Gho", "Ele"],
             "console": "integratedTerminal",
             "cwd": "${workspaceFolder}",
             "skipFiles": ["<node_internals>/**"]
