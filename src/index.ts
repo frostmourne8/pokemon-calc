@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 
 import { AllTypes, TypeName, printTypes, toType } from "./model/types";
+import { OffsetBounds, pokemonSummary, printPokemonSummary } from "./commands/pokemon-summary";
 import { Pokemon, formatPokemon } from "./model/pokemon.model";
 import { attackOffsetsSummary, attackSummary, printAttackOffsetSummary, printAttackSummary } from "./commands/attack-summary";
 import { battleSummary, printBattleSummary } from "./commands/battle-summary";
-import { pokemonSummary, printPokemonSummary } from "./commands/pokemon-summary";
+import { printTeamSummary, teamSummary } from "./commands/team-summary";
 
 import { Command } from "commander";
 import { toPokemon } from "./utils";
@@ -46,7 +47,7 @@ program
 
 program
   .command("battle <a> <b>")
-  .description("Generate a summary for a pokemon attacking with a type")
+  .description("Generate a summary for two pokemon battling")
   .action((a: string, b: string) => {
     const pokemon1 = toPokemon(a);
     const pokemon2 = toPokemon(b);
@@ -72,7 +73,7 @@ program
     const upper = options.upper || DEFAULT_UPPER_OFFSET;
     const lower = options.lower || DEFAULT_LOWER_OFFSET;
 
-    const summary = pokemonSummary(pokemon, upper, lower);
+    const summary = pokemonSummary(pokemon, {upper, lower});
     printPokemonSummary(summary);
   });
 
@@ -90,7 +91,8 @@ program
     const upper = options.upper || DEFAULT_UPPER_OFFSET;
     const lower = options.lower || DEFAULT_LOWER_OFFSET;
 
-    
+    const summary = teamSummary(team, {upper, lower});
+    printTeamSummary(summary);
   });
 
 // Parse CLI arguments

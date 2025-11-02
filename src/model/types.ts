@@ -291,7 +291,7 @@ export const AllTypes: Type[] = [
 export const Types: Record<TypeName, Type> = AllTypes.reduce((acc, type) => {
   acc[type.name] = type;
   return acc;
-}, {} as Record<TypeName, Type>)
+}, {} as Record<TypeName, Type>);
 
 export function toType(name: string): Type {
     const type = Types[name];

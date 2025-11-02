@@ -1,7 +1,8 @@
-import { AllTypes, Strong, Type, TypeName, Weak } from "../model/types";
+import { AllTypes, Type, TypeName, Weak } from "../model/types";
 import { Pokemon, getEffectiveness, pokemonTypes } from "../model/pokemon.model";
 import { Row, sortAndPrintRows, toTypesString } from "../utils";
-import { attackOffsetsSummary, printAttackOffsetSummary } from "./attack-summary";
+
+import { attackOffsetsSummary } from "./attack-summary";
 
 export interface EffectivenessSummary {
     veryWeak: Type[];
@@ -13,8 +14,8 @@ export interface EffectivenessSummary {
 }
 
 export interface MatchupSummary {
-    highOffsetTypes: Type[];
-    lowOffsetTypes: Type[];
+    goodMatchups: Type[];
+    badMatchups: Type[];
 }
 
 export interface PokemonSummary {
@@ -25,15 +26,18 @@ export interface PokemonSummary {
 
 export type NewGoodMatchupsSummary = Record<TypeName, Type[]>;
 
-export function pokemonSummary(pokemon: Pokemon, upperOffset: number, lowerOffset: number): PokemonSummary {
+export type OffsetBounds = {upper: number, lower: number};
+
+export function pokemonSummary(pokemon: Pokemon, bounds: OffsetBounds): PokemonSummary {
     const effectiveness = effectivenessSummary(pokemon);
-    const matchups = matchupSummary(pokemon, upperOffset, lowerOffset);
-    const newGoodMatchups = newGoodMatchupsSummary(pokemon, upperOffset, matchups);
+    const matchups = matchupSummary(pokemon, bounds);
+    const newGoodMatchups = newGoodMatchupsSummary(pokemon, bounds, matchups);
     
     return {effectiveness, matchups, newGoodMatchups};
 }
 
-function matchupSummary(pokemon: Pokemon, upperOffset: number, lowerOffset: number): MatchupSummary {
+export function matchupSummary(pokemon: Pokemon, bounds: OffsetBounds): MatchupSummary {
+    const {upper, lower} = bounds;
     const highOffset: Set<Type> = new Set();
     const lowOffset: Set<Type> = new Set();
 
@@ -42,17 +46,17 @@ function matchupSummary(pokemon: Pokemon, upperOffset: number, lowerOffset: numb
         const offset = Number(key);
         const types = summary[key];
 
-        if(offset > upperOffset) {
+        if(offset > upper) {
             types.forEach((t) => highOffset.add(t));
         }
-        if(offset < lowerOffset) {
+        if(offset < lower) {
             types.forEach((t) => {
                 if(!highOffset.has(t)) lowOffset.add(t);
             });
         }
     }
 
-    return {highOffsetTypes: [...highOffset], lowOffsetTypes: [...lowOffset]};
+    return {goodMatchups: [...highOffset], badMatchups: [...lowOffset]};
 }
 
 function effectivenessSummary(pokemon: Pokemon): EffectivenessSummary {
@@ -93,7 +97,7 @@ function effectivenessSummary(pokemon: Pokemon): EffectivenessSummary {
     return {weak, veryWeak, neutral, resistant, veryResistant, immune};
 }
 
-function newGoodMatchupsSummary(pokemon: Pokemon, upperOffset: number, matchups: MatchupSummary) {
+function newGoodMatchupsSummary(pokemon: Pokemon, bounds: OffsetBounds, matchups: MatchupSummary) {
     const goodMatchups: NewGoodMatchupsSummary = {};
 
     const typesToCheck = AllTypes.filter((type) => {
@@ -109,9 +113,9 @@ function newGoodMatchupsSummary(pokemon: Pokemon, upperOffset: number, matchups:
             const offset = Number(key);
             const types = summary[key];
 
-            if(offset > upperOffset) {
+            if(offset > bounds.upper) {
                 const filtered = types.filter((type) => {
-                    return !matchups.highOffsetTypes.includes(type)
+                    return !matchups.goodMatchups.includes(type)
                 });
 
                 if(!(type.name in goodMatchups)) goodMatchups[type.name] = [...filtered];
@@ -143,10 +147,10 @@ function printEffectivenessSummary(summary: EffectivenessSummary) {
 }
 
 function printMatchupsSummary(summary: MatchupSummary) {
-    const {highOffsetTypes, lowOffsetTypes} = summary;
+    const {goodMatchups, badMatchups} = summary;
     console.info('\nMatchups\n================================');
-    console.info(`Good Against: ${toTypesString(highOffsetTypes)}`);
-    console.info(`Bad Against: ${toTypesString(lowOffsetTypes)}`);
+    console.info(`Good Against: ${toTypesString(goodMatchups)}`);
+    console.info(`Bad Against: ${toTypesString(badMatchups)}`);
 }
 
 function printNewGoodMatchupsSummary(summary: NewGoodMatchupsSummary) {
