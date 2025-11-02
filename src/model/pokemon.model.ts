@@ -1,8 +1,11 @@
 import { Neutral, Type } from "./types";
 
+import { toTypesString } from "../utils";
+
 export interface Pokemon {
     type1: Type;
     type2?: Type;
+    attacks: Type[];
 }
 
 export function pokemonTypes(pokemon: Pokemon): Type[] {
@@ -21,11 +24,21 @@ export function isTyped(attack: Type, source: Pokemon) {
 
  export function formatPokemon(pokemon: Pokemon): string {
     const {type1, type2} = pokemon;
-    if(type2) return `${type1.name}/${type2.name}`;
-    else return type1.name;
- }
 
- export function getEffectiveness(target: Type | undefined, attack: Type) {
+    const types = type2 ? `${type1.name}/${type2.name}` : type1.name;
+    const attacks = pokemon.attacks.filter((a) => {
+        if(a === type1) return false;
+        if(type2 && a === type2) return false;
+
+        return true;
+    });
+
+    const attacksStr = attacks.length > 0 ? `[${toTypesString(attacks)}]` : '';
+
+    return `${types}${attacksStr}`;
+}
+
+export function getEffectiveness(target: Type | undefined, attack: Type) {
     if(typeof target === 'undefined') return Neutral;
     return attack.effective[target.name] || Neutral;
- }
+}

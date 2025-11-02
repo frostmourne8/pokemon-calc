@@ -38,7 +38,7 @@ export function attackOffsetsSummary(source: Pokemon, attacks: Type[]) {
 }
 
 function calcMultiplierForAttack(source: Pokemon, target: Type, attack: Type) {
-    const enemy: Pokemon = {type1: target};
+    const enemy: Pokemon = {type1: target, attacks: [target]};
     return attackMultiplier(attack, source, enemy);
 }
 
@@ -53,7 +53,7 @@ function bestAttackMultiplier(source: Pokemon, target: Type, attacks: Type[]) {
 }
 
 function calcOffsetForAttack(source: Pokemon, target: Type, attack: Type) {
-    const enemy: Pokemon = {type1: target};
+    const enemy: Pokemon = {type1: target, attacks: [target]};
     const multiplier = attackMultiplier(attack, source, enemy);
     const enemyMultiplier = attackMultiplier(target, enemy, source);
     return calculateOffet(multiplier, enemyMultiplier);

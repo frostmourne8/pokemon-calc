@@ -3,11 +3,27 @@ import { Type, toType } from "./model/types";
 import { Pokemon } from "./model/pokemon.model";
 
 export function toPokemon(pokemonString: string): Pokemon {
-    const [t1, t2] = pokemonString.split('/');
-    return  {
-        type1: toType(t1),
-        type2: t2 ? toType(t2) : undefined
-    };
+    const match = pokemonString.match(
+        /^\s*([^/\[\]]+)(?:\/([^/\[\]]+))?(?:\[(.+)\])?\s*$/
+    );
+
+    if (!match) {
+        throw new Error(`Invalid format: ${pokemonString}`);
+    }
+
+    const [, t1, t2, elementsPart] = match;
+
+    const attackStrs = elementsPart
+        ? elementsPart.split(',').map(e => e.trim()).filter(Boolean)
+        : [];
+
+    const type1 = toType(t1);
+    const type2 = t2 ? toType(t2) : undefined;
+    const attacks = attackStrs.map(toType);
+    if(attacks.length < 4) attacks.push(type1);
+    if(type2 && attacks.length < 4) attacks.push(type2);
+
+    return  {type1, type2, attacks};
 }
 
 export function toTypesString(types: Type[]): string {

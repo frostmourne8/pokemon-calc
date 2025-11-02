@@ -41,7 +41,7 @@ export function matchupSummary(pokemon: Pokemon, bounds: OffsetBounds): MatchupS
     const highOffset: Set<Type> = new Set();
     const lowOffset: Set<Type> = new Set();
 
-    const summary = attackOffsetsSummary(pokemon, pokemonTypes(pokemon));
+    const summary = attackOffsetsSummary(pokemon, pokemon.attacks);
     for(const key in summary) {
         const offset = Number(key);
         const types = summary[key];
@@ -101,10 +101,7 @@ function newGoodMatchupsSummary(pokemon: Pokemon, bounds: OffsetBounds, matchups
     const goodMatchups: NewGoodMatchupsSummary = {};
 
     const typesToCheck = AllTypes.filter((type) => {
-        if(pokemon.type1 === type) return false;
-        if(pokemon.type2 === type) return false;
-
-        return true;
+        return !pokemon.attacks.includes(type);
     });
 
     for(const type of typesToCheck) {
