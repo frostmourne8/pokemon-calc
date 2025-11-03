@@ -17,8 +17,8 @@ export function toPokemon(pokemonString: string): Pokemon {
         ? elementsPart.split(',').map(e => e.trim()).filter(Boolean)
         : [];
 
-    const type1 = toType(t1);
-    const type2 = t2 ? toType(t2) : undefined;
+    const type1 = toType(t1.trim());
+    const type2 = t2 ? toType(t2.trim()) : undefined;
     const attacks = attackStrs.map(toType);
     if(attacks.length < 4) attacks.push(type1);
     if(type2 && attacks.length < 4) attacks.push(type2);
