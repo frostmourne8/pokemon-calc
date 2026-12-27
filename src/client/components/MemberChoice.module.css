@@ -1,0 +1,47 @@
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.pill {
+  display: flex;
+  max-width: 100%;
+  padding: 0 var(--space-4);
+  overflow: hidden;
+  align-items: center;
+  border: 0;
+  border-radius: calc(var(--tap) / 2);
+  overflow-wrap: anywhere;
+  text-align: left;
+  transition: box-shadow var(--motion-fast);
+}
+
+.plain {
+  border: 2px dashed var(--control-line);
+}
+
+/* A ring rather than a colour change, since the colours already mean types. */
+.pill[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 5px var(--text);
+}
+
+/* The second type, cut on the same slant as the type plate. */
+.tail {
+  flex: none;
+  align-self: stretch;
+  width: 2.25rem;
+  margin-right: calc(-1 * var(--space-4));
+  margin-left: var(--space-2);
+  clip-path: polygon(0.75rem 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.hint {
+  color: var(--muted);
+}
+
+.hint a {
+  color: var(--accent);
+}

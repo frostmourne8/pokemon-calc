@@ -1,0 +1,171 @@
+.coverage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.scroller {
+  max-width: 100%;
+  overflow-x: auto;
+  /* Keeps a focused square out from under the type names. */
+  scroll-padding-left: 4.5rem;
+}
+
+.grid {
+  border-spacing: 2px;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.grid th {
+  padding: 0.125rem var(--space-1);
+  font-weight: 500;
+}
+
+.grid thead th {
+  padding-block: var(--space-1);
+  vertical-align: bottom;
+}
+
+.grid tbody th,
+.grid thead td {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+}
+
+.grid thead td {
+  background: var(--surface);
+}
+
+.grid tbody td {
+  padding: 0;
+}
+
+.vertical {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.square {
+  display: block;
+  position: relative;
+  width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.8125rem;
+  line-height: calc(1.5rem - 2px);
+  text-align: center;
+  transition: background-color var(--motion-fast);
+}
+
+.square.covered {
+  border-color: transparent;
+  background: var(--covered);
+  color: var(--on-covered);
+}
+
+/* While something is highlighted, everything else that is covered steps back. */
+.highlighting .covered {
+  background: var(--strong-soft);
+  color: var(--text);
+}
+
+.square.highlighted {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--surface);
+}
+
+/* A mark as well as a colour, unless the square already has a number. */
+.square.highlighted:empty::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+/* One Pokémon's matchups. Both grades of good share a colour, as do both of bad, to show trends. */
+.square.veryGood,
+.square.good {
+  border-color: transparent;
+  background: var(--good);
+}
+
+.square.neutral {
+  border-color: transparent;
+  background: var(--neutral);
+}
+
+.square.bad,
+.square.veryBad {
+  border-color: transparent;
+  background: var(--bad);
+}
+
+/* The extremes carry an emoji. */
+.square.veryGood,
+.square.veryBad {
+  font-size: 1rem;
+  font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+}
+
+/* The explosion's and the wilted flower's dark parts sink into the colour without an outline. */
+.square.veryGood,
+.choices .square.veryBad {
+  font-size: 1.125rem;
+  text-shadow:
+    1px 0 #fff,
+    -1px 0 #fff,
+    0 1px #fff,
+    0 -1px #fff;
+}
+
+.square[aria-pressed='true'] {
+  outline: 3px solid var(--text);
+  outline-offset: -1px;
+  z-index: 1;
+}
+
+/* The scroll box would clip an outline drawn outside the edge squares. */
+.square:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 5px var(--surface);
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  align-content: start;
+  /* Room for the longer details, so that what follows stays put. */
+  min-height: 5.5rem;
+}
+
+@media (min-width: 48rem) {
+  .details {
+    min-height: 3.75rem;
+  }
+}
+
+.chips {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* On a phone, highlighting adds a second line. */
+@media (max-width: 30rem) {
+  .summary {
+    min-height: 3rem;
+  }
+}

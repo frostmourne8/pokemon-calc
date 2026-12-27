@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The favicon's two-type split, filling the square so phones can cut it to any shape. The PNGs are drawn from this. -->
+  <rect width="32" height="32" fill="#e62829"/>
+  <path d="M20 0h12v32H12z" fill="#1f6fd6"/>
+</svg>

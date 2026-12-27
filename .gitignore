@@ -1,1 +1,8 @@
-node_modules
+node_modules/
+dist/
+coverage/
+*.log
+.superpowers/
+e2e/.output/
+e2e/.report/
+e2e/screenshots/

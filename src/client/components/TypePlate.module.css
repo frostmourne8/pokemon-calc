@@ -1,0 +1,34 @@
+.plate {
+  --slant: 2rem;
+
+  display: flex;
+  min-height: 5.5rem;
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  font-size: clamp(1.25rem, 6vw, 1.75rem);
+  font-weight: 800;
+}
+
+.empty {
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--control-line);
+  color: var(--muted);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.half {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--space-3);
+}
+
+/* The second type overlaps the first along a slanted edge. */
+.half + .half {
+  margin-left: calc(-1 * var(--slant));
+  padding-left: calc(var(--space-3) + var(--slant));
+  clip-path: polygon(var(--slant) 0, 100% 0, 100% 100%, 0 100%);
+}

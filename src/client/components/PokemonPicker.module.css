@@ -1,0 +1,47 @@
+.picker {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.choice {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.legend strong {
+  font-weight: 800;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  gap: var(--space-2);
+}
+
+.type {
+  padding: var(--space-1);
+  border-color: var(--line);
+  border-bottom-width: 5px;
+  font-size: 0.9375rem;
+  transition: background-color var(--motion-fast);
+}
+
+.type[aria-pressed='true'] {
+  /* The padding makes up for the thinner border, so the name stays put. */
+  padding-bottom: calc(var(--space-1) + 4px);
+  border-color: var(--text);
+  border-bottom-width: 1px;
+  box-shadow: inset 0 0 0 1px var(--text);
+  font-weight: 800;
+}
+
+/* Room for two rows, so that what follows stays put as attacks are chosen. */
+.used {
+  min-height: 3.875rem;
+}

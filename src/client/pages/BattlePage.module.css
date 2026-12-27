@@ -1,0 +1,50 @@
+.sides,
+.results {
+  display: grid;
+  gap: var(--space-5) var(--space-6);
+}
+
+.side {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+/* Fits nearly every battle, so the ranking below stays put as you pick from it. */
+.details {
+  min-height: 40rem;
+}
+
+.edge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  font-size: 1.25rem;
+}
+
+.edge strong,
+.times {
+  color: var(--text);
+  font-weight: 800;
+}
+
+@media (min-width: 48rem) {
+  .details {
+    min-height: 21.5rem;
+  }
+
+  .sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .results {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}

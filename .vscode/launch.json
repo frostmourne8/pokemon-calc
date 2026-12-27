@@ -9,7 +9,7 @@
             "request": "launch",
             "name": "Run TSX script",
             "runtimeExecutable": "pnpm",
-            "runtimeArgs": ["tsx", "src/index.ts"],
+            "runtimeArgs": ["tsx", "src/cli/index.ts"],
             "args": ["pokemon", "Poi/Dra[Ele]"],
             "console": "integratedTerminal",
             "cwd": "${workspaceFolder}",

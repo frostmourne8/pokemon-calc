@@ -1,0 +1,42 @@
+.team,
+.members {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+}
+
+.members:empty {
+  display: none;
+}
+
+.member {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.memberHeader {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Long names wrap rather than widen the page. */
+.memberHeader h2 {
+  flex: 1 1 0;
+  min-width: 8rem;
+  overflow-wrap: anywhere;
+}
+
+.highlight[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--surface);
+}
+
+/* Three buttons don't fit beside the name on a phone. */
+@media (max-width: 30rem) {
+  .memberHeader h2 {
+    flex-basis: 100%;
+  }
+}

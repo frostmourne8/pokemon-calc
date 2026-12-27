@@ -1,0 +1,30 @@
+.section {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.label {
+  color: var(--muted);
+}
+
+.prompt {
+  padding: var(--space-6) var(--space-4);
+  border: 2px dashed var(--control-line);
+  border-radius: var(--radius-l);
+  text-align: center;
+  font-size: 1.125rem;
+}

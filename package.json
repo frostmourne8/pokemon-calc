@@ -1,22 +1,52 @@
 {
   "name": "pokemon-calc",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "build": "tsc",
-    "calc": "tsx src/index.ts"
-  },
-  "keywords": [],
-  "author": "",
+  "description": "Pokémon type matchup calculator: a web app and a CLI",
+  "private": true,
+  "type": "module",
   "license": "ISC",
   "packageManager": "pnpm@10.20.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "calc": "tsx src/cli/index.ts",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  },
   "dependencies": {
-    "commander": "^14.0.2"
+    "@fontsource/m-plus-rounded-1c": "^5.3.1",
+    "@preact/signals": "^2.11.4",
+    "commander": "^14.0.2",
+    "preact": "^11.2.0",
+    "preact-iso": "^2.12.2"
   },
   "devDependencies": {
-    "tsx": "^4.20.6",
-    "typescript": "^5.9.3",
-    "@types/node": "^24.9.2"
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "@preact/preset-vite": "^2.10.6",
+    "@testing-library/preact": "^3.2.6",
+    "@types/node": "^26.6.6",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "jsdom": "^31.0.1",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
   }
 }

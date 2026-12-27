@@ -1,0 +1,6 @@
+.chip {
+  display: inline-block;
+  padding: 0.125rem var(--space-3);
+  border-radius: var(--radius-s);
+  font-size: 0.9375rem;
+}

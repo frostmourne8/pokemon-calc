@@ -1,0 +1,72 @@
+/*
+ * Design settings shared by every component. The 18 type colours (type-colors.ts) are the only
+ * strong colours; everything here stays quiet around them. Dark follows the device.
+ */
+:root {
+  --bg: #e9ecf5;
+  --surface: #ffffff;
+  --surface-2: #dde2f0;
+  --text: #1d2440;
+  --muted: #555d7c;
+  --line: #c3cade;
+  --control-line: #7a83a3;
+  --accent: #3446b8;
+  --danger: #b3261e;
+  --covered: #2f9e57;
+  --on-covered: #14182a;
+  --strong-soft: #bfe6c5;
+  /* Matchup grades. The green and red differ in brightness too, for colour-blind readers. */
+  --good: #15803d;
+  --neutral: #eeeff3;
+  --bad: #8f1414;
+  --weak-soft: #f7d0c8;
+  --immune-soft: #1d2440;
+  --on-immune: #ffffff;
+
+  --font: 'M PLUS Rounded 1c', system-ui, 'Segoe UI', sans-serif;
+  --tap: 44px;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2.5rem;
+
+  --radius-s: 0.375rem;
+  --radius-l: 1rem;
+
+  --content-width: 72rem;
+  --motion-fast: 120ms;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161a2e;
+    --surface: #212741;
+    --surface-2: #303856;
+    --text: #edf0fb;
+    --muted: #a9b1cf;
+    --line: #3b4467;
+    --control-line: #7f89b0;
+    --accent: #a9b6ff;
+    --danger: #ff9d94;
+    --covered: #43b56c;
+    --on-covered: #161a2e;
+    --strong-soft: #235c36;
+    --good: #23954e;
+    --neutral: #2b3043;
+    --bad: #9c2020;
+    --weak-soft: #6d2f2b;
+    --immune-soft: #edf0fb;
+    --on-immune: #161a2e;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 1ms;
+  }
+}

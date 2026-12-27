@@ -1,0 +1,11 @@
+.used {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.label {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
