@@ -1,0 +1,12 @@
+.attacks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+/* Keeps its line while empty, so the list stays put. */
+.status {
+  min-height: 1.5rem;
+  color: var(--muted);
+}

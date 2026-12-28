@@ -1,8 +1,6 @@
 .nav {
   display: flex;
   gap: var(--space-1);
-  max-width: var(--content-width);
-  margin-inline: auto;
   padding-inline: var(--space-2);
 }
 

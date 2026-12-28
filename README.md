@@ -22,8 +22,25 @@ pnpm preview                                 # http://127.0.0.1:4173, keep it ru
 tailscale serve --bg --https=8443 4173       # once; Tailscale remembers it
 ```
 
+On Windows, `serve-at-startup.ps1` in the folder above this one keeps this app and `motivation-app`
+running from startup. Run it as administrator, with its full path, to set that up or restart both.
+
 Over `https` a phone can install it: open the site, then choose **Install app** or **Add to Home
 screen** in the browser menu.
+
+### Real Pokémon
+
+- **Generation**, in the header, sets the games every tab is about: which Pokémon, types and attacks
+  exist, and the type chart, which changed in Gen 2 and Gen 6. Your team is never changed by it; members
+  those games don't have say so and are left out of results.
+- **Search by name** fills in a Pokémon's types and name and offers only the attack types it can learn.
+  Change its types by hand to go back to a custom entry.
+- The Pokémon tab lists the Pokémon with the types you picked. The Team tab suggests the ones that would
+  cover the most squares your team doesn't, with the attacks to do it.
+- An attack type counts as learnable if the Pokémon, or one it evolved from, learns a damaging move of
+  that type in any game of the generation. Fixed-damage moves and Hidden Power don't count.
+- The data and art are a copy from [PokéAPI](https://pokeapi.co). `pnpm update-pokedex` refreshes them
+  after a new game. The art is © The Pokémon Company.
 
 ## CLI
 
@@ -40,7 +57,7 @@ pnpm calc team Fir Wat/Gro
 
 ## How results are worked out
 
-- The type chart is the one used since Generation 6.
+- The web app uses the type chart of the chosen generation; the CLI uses the one since Generation 6.
 - An attack's damage is its effectiveness against each of the target's types, multiplied together,
   then ×1.5 if the attacker shares the attack's type.
 - A Pokémon's own types fill its empty attack slots, up to four attacks.
@@ -59,7 +76,7 @@ pnpm calc team Fir Wat/Gro
   neither can damage the other, that ranks just below even.
 - Attacks you try on a team member, there or on the Pokémon tab, last until you leave the tab, and
   change the saved team only if you press **Save to team**.
-- Coverage counts every enemy of one or two types, 171 in all. A team covers one if any member has a
+- Coverage counts every enemy of one or two types, 171 in all from Gen 6 on. A team covers one if any member has a
   good matchup against it at the current cutoff. The enemy attacks with whichever of its own types
   hurts more.
 

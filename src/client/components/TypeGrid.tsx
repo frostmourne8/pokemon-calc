@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
 import { useMemo, useRef, useState } from 'preact/hooks';
 import type { Type } from '../../shared/types';
-import { AllTypes } from '../../shared/types';
+import { chart } from '../state/picks';
 import { typeStyle } from '../type-colors';
 import { TypeChip } from './TypeChip';
 import styles from './TypeGrid.module.css';
@@ -22,27 +22,25 @@ interface Position {
   readonly column: number;
 }
 
-const LAST = AllTypes.length - 1;
-
 /** The same key whichever way round the pair is given. */
 function pairingKey(types: readonly Type[]): string {
   return [...new Set(types.map((type) => type.name))].sort().join('/');
 }
 
-function moveFrom({ row, column }: Position, key: string): Position | null {
+function moveFrom({ row, column }: Position, key: string, last: number): Position | null {
   switch (key) {
     case 'ArrowUp':
       return { row: Math.max(row - 1, 0), column };
     case 'ArrowDown':
-      return { row: Math.min(row + 1, LAST), column };
+      return { row: Math.min(row + 1, last), column };
     case 'ArrowLeft':
       return { row, column: Math.max(column - 1, 0) };
     case 'ArrowRight':
-      return { row, column: Math.min(column + 1, LAST) };
+      return { row, column: Math.min(column + 1, last) };
     case 'Home':
       return { row, column: 0 };
     case 'End':
-      return { row, column: LAST };
+      return { row, column: last };
     default:
       return null;
   }
@@ -82,7 +80,11 @@ interface TypeGridProps {
 
 /** A square for every one- and two-type enemy; single types run down the diagonal. */
 export function TypeGrid({ squares, prompt, fadeOthers = false }: TypeGridProps): JSX.Element {
-  const [focusable, setFocusable] = useState<Position>({ row: 0, column: 0 });
+  const { types } = chart.value;
+  const last = types.length - 1;
+  const [focused, setFocusable] = useState<Position>({ row: 0, column: 0 });
+  // Older generations have fewer types.
+  const focusable = { row: Math.min(focused.row, last), column: Math.min(focused.column, last) };
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const byKey = useMemo(
@@ -92,7 +94,7 @@ export function TypeGrid({ squares, prompt, fadeOthers = false }: TypeGridProps)
 
   function onKeyDown(event: KeyboardEvent, from: Position): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const to = moveFrom(from, event.key);
+    const to = moveFrom(from, event.key, last);
     if (to === null) return;
     event.preventDefault();
     setFocusable(to);
@@ -143,7 +145,7 @@ export function TypeGrid({ squares, prompt, fadeOthers = false }: TypeGridProps)
           <thead>
             <tr>
               <td />
-              {AllTypes.map((type) => (
+              {types.map((type) => (
                 <th key={type.name} scope="col" style={typeStyle(type.name)}>
                   <span class={styles.vertical}>{type.label}</span>
                 </th>
@@ -151,12 +153,12 @@ export function TypeGrid({ squares, prompt, fadeOthers = false }: TypeGridProps)
             </tr>
           </thead>
           <tbody>
-            {AllTypes.map((rowType, row) => (
+            {types.map((rowType, row) => (
               <tr key={rowType.name}>
                 <th scope="row" style={typeStyle(rowType.name)}>
                   {rowType.label}
                 </th>
-                {AllTypes.map((columnType, column) =>
+                {types.map((columnType, column) =>
                   renderSquare(rowType, columnType, { row, column }),
                 )}
               </tr>

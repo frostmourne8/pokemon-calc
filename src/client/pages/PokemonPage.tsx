@@ -7,12 +7,14 @@ import {
   attackGroups,
   defences,
   matchups,
+  possibleAttacks,
   ratioGroups,
 } from '../../shared/matchups';
 import type { Pokemon } from '../../shared/pokemon';
 import type { Type } from '../../shared/types';
-import { AllTypes, isTypeName, toType } from '../../shared/types';
+import { isTypeName } from '../../shared/types';
 import { CutoffControls } from '../components/CutoffControls';
+import { MatchingPokemon } from '../components/MatchingPokemon';
 import { MatchupGrid } from '../components/MatchupGrid';
 import { MemberAttacks } from '../components/MemberAttacks';
 import { MemberChoice } from '../components/MemberChoice';
@@ -28,6 +30,7 @@ import {
   attackLookup,
   cutoffs,
   opponentPick,
+  pickPokemon,
   pickToOpponent,
   pickToPokemon,
   pokemonMember,
@@ -84,12 +87,18 @@ function AttacksToAdd({ pokemon }: { readonly pokemon: Pokemon }): JSX.Element {
   );
 }
 
+/** The attack being looked up, if this Pokémon could have it. */
+function chosenAttack(pokemon: Pokemon): Type | undefined {
+  return possibleAttacks(pokemon).find(({ name }) => name === attackLookup.value.attack);
+}
+
 function AttackResults({ pokemon }: { readonly pokemon: Pokemon }): JSX.Element | null {
-  const { attack, countEnemy } = attackLookup.value;
-  if (attack === null) return null;
+  const { countEnemy } = attackLookup.value;
+  const attack = chosenAttack(pokemon);
+  if (!attack) return null;
   const groups = countEnemy
-    ? ratioGroups(pokemon, [toType(attack)])
-    : attackGroups(pokemon, [toType(attack)]);
+    ? ratioGroups(pokemon, [attack])
+    : attackGroups(pokemon, [attack]);
   return (
     <>
       {groups.map(({ value, types }) => {
@@ -115,14 +124,14 @@ function OneAttack({ pokemon }: { readonly pokemon: Pokemon }): JSX.Element {
         <label class={ui.field}>
           Attack type
           <select
-            value={attack ?? ''}
+            value={chosenAttack(pokemon)?.name ?? ''}
             onChange={(event) => {
               const { value } = event.currentTarget;
               attackLookup.value = { countEnemy, attack: isTypeName(value) ? value : null };
             }}
           >
             <option value="">Choose a type</option>
-            {AllTypes.map(({ name, label }) => (
+            {possibleAttacks(pokemon).map(({ name, label }) => (
               <option key={name} value={name}>
                 {label}
               </option>
@@ -208,6 +217,13 @@ function OwnView({ trialState }: { readonly trialState: AttackTrialState }): JSX
             <Defences pokemon={pokemon} />
             <AttacksToAdd pokemon={pokemon} />
             <OneAttack pokemon={pokemon} />
+            <MatchingPokemon
+              pick={pick}
+              onChoose={(entry) => {
+                pokemonPick.value = pickPokemon(entry);
+                pokemonMember.value = 'custom';
+              }}
+            />
           </>
         ) : (
           <Prompt>Pick a type to see its matchups</Prompt>
@@ -239,6 +255,12 @@ function OpponentView(): JSX.Element {
             <TeamPicks opponent={opponent} />
             <Choices opponent={opponent} />
             <Defences pokemon={opponent} title="Damage it takes" />
+            <MatchingPokemon
+              pick={opponentPick.value}
+              onChoose={(entry) => {
+                opponentPick.value = pickPokemon(entry);
+              }}
+            />
           </>
         ) : (
           <Prompt>Pick a type to see what to use against it</Prompt>

@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import type { TeamMember } from '../state/picks';
-import { memberLabel, team } from '../state/picks';
+import { currentPick, memberLabel, team } from '../state/picks';
 import { TYPE_COLORS, typeStyle } from '../type-colors';
 import styles from './MemberChoice.module.css';
 
@@ -12,7 +12,7 @@ interface MemberPillProps {
 
 /** A small version of the type plate: the first type's colour, ending in the second's. */
 function MemberPill({ member, chosen, onChoose }: MemberPillProps): JSX.Element {
-  const { type1, type2 } = member;
+  const { type1, type2 } = currentPick(member).pick;
   return (
     <button
       type="button"

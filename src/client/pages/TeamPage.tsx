@@ -6,13 +6,17 @@ import { CoverageGrid } from '../components/CoverageGrid';
 import { CutoffControls } from '../components/CutoffControls';
 import { PokemonPicker } from '../components/PokemonPicker';
 import { Prompt, Section } from '../components/Results';
+import { Sprite } from '../components/Sprite';
+import { SuggestedTeammates } from '../components/SuggestedTeammates';
 import { TeamFile } from '../components/TeamFile';
 import { TypeList } from '../components/TypeList';
 import { TypePlate } from '../components/TypePlate';
 import type { TeamMember } from '../state/picks';
 import {
   addTeamMember,
+  chart,
   cutoffs,
+  editMember,
   givenName,
   MAX_NAME_LENGTH,
   MAX_TEAM,
@@ -24,6 +28,8 @@ import {
 } from '../state/picks';
 import styles from './TeamPage.module.css';
 import ui from './pages.module.css';
+
+const ART_SIZE = 44;
 
 interface MemberProps {
   readonly number: number;
@@ -45,7 +51,10 @@ function Member(props: MemberProps): JSX.Element {
   return (
     <li class={styles.member}>
       <div class={styles.memberHeader}>
-        <h2 tabIndex={-1}>{name}</h2>
+        <h2 tabIndex={-1}>
+          {pick.species !== undefined && <Sprite id={pick.species} size={ART_SIZE} />}
+          {name}
+        </h2>
         <button
           type="button"
           class={styles.highlight}
@@ -86,7 +95,7 @@ function Member(props: MemberProps): JSX.Element {
             label={name}
             pick={pick}
             onChange={(next) => {
-              onChange({ ...pick, ...next });
+              onChange(editMember(pick, next));
             }}
           />
         </>
@@ -113,6 +122,7 @@ function Coverage({ highlighted }: { readonly highlighted: readonly number[] }):
   const { uncovered } = teamSummary(
     members.map((member) => member.pokemon),
     cutoffs.value,
+    chart.value,
   );
   return (
     <>
@@ -209,8 +219,13 @@ export function TeamPage(): JSX.Element {
             Add Pokémon
           </button>
         </div>
-        <div class={ui.results}>
-          <Coverage highlighted={highlighted} />
+        <div class={styles.panels}>
+          <div class={ui.results}>
+            <Coverage highlighted={highlighted} />
+          </div>
+          <div class={ui.results}>
+            <SuggestedTeammates />
+          </div>
         </div>
       </div>
     </>

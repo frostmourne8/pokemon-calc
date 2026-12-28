@@ -267,10 +267,66 @@ const TYPES: Readonly<Record<TypeName, Type>> = {
 /** Every type, in the order the games list them. */
 export const AllTypes: readonly Type[] = Object.values(TYPES);
 
+export const GENERATIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+export type Generation = (typeof GENERATIONS)[number];
+export const LATEST_GENERATION: Generation = 9;
+
+/** The types that exist in a generation, and how they affect each other. */
+export interface TypeChart {
+  readonly types: readonly Type[];
+  /** The type with this name, or undefined when these games don't have it. */
+  readonly find: (name: string) => Type | undefined;
+}
+
+type Changes = Readonly<Partial<Record<TypeName, Type['effective']>>>;
+
+function buildChart(missing: readonly TypeName[], changes: Changes): TypeChart {
+  const types = AllTypes.filter(({ name }) => !missing.includes(name)).map((type) => ({
+    ...type,
+    effective: { ...type.effective, ...changes[type.name] },
+  }));
+  return { types, find: (name) => types.find((type) => type.name === name) };
+}
+
+/** Gen 6 and later. */
+export const MODERN_CHART: TypeChart = {
+  types: AllTypes,
+  find: (name) => AllTypes.find((type) => type.name === name),
+};
+
+const GEN_2_TO_5_CHART = buildChart([TypeName.Fairy], {
+  [TypeName.Ghost]: { [TypeName.Steel]: WEAK },
+  [TypeName.Dark]: { [TypeName.Steel]: WEAK },
+});
+
+const GEN_1_CHART = buildChart([TypeName.Dark, TypeName.Steel, TypeName.Fairy], {
+  [TypeName.Ghost]: { [TypeName.Psychic]: IMMUNE },
+  [TypeName.Bug]: { [TypeName.Poison]: STRONG },
+  [TypeName.Poison]: { [TypeName.Bug]: STRONG },
+  [TypeName.Ice]: { [TypeName.Fire]: NEUTRAL },
+});
+
+export function chartFor(generation: Generation): TypeChart {
+  if (generation === 1) return GEN_1_CHART;
+  return generation <= 5 ? GEN_2_TO_5_CHART : MODERN_CHART;
+}
+
+const chartByType: ReadonlyMap<Type, TypeChart> = new Map(
+  [GEN_1_CHART, GEN_2_TO_5_CHART, MODERN_CHART].flatMap((chart) =>
+    chart.types.map((type) => [type, chart] as const),
+  ),
+);
+
+/** The chart a type belongs to. Every type of a Pokémon comes from the same one. */
+export function chartOf(type: Type): TypeChart {
+  return chartByType.get(type) ?? MODERN_CHART;
+}
+
 export function isTypeName(value: unknown): value is TypeName {
   return AllTypes.some((type) => type.name === value);
 }
 
+/** The type as it is in Gen 6 and later. */
 export function toType(name: string): Type {
   if (!isTypeName(name)) throw new Error(`No type found with name ${name}`);
   return TYPES[name];

@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { toType } from '../../shared/types';
 import type { Pick } from '../state/picks';
+import { currentPick } from '../state/picks';
 import { typeStyle } from '../type-colors';
 import styles from './TypePlate.module.css';
 
@@ -9,13 +10,14 @@ interface TypePlateProps {
   readonly emptyText?: string;
 }
 
-/** The chosen types as one plate, split on the diagonal when there are two. */
+/** The chosen types as one plate, split on the diagonal when there are two, or why there are none. */
 export function TypePlate({ pick, emptyText = 'No type yet' }: TypePlateProps): JSX.Element {
-  const chosen = [pick.type1, pick.type2].filter((name) => name !== null);
+  const { pick: current, problem } = currentPick(pick);
+  const chosen = problem === null ? [current.type1, current.type2].filter((name) => name !== null) : [];
   if (chosen.length === 0) {
     return (
       <p class={`${styles.plate} ${styles.empty}`} data-testid="type-callout">
-        {emptyText}
+        {problem ?? emptyText}
       </p>
     );
   }

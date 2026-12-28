@@ -2,8 +2,8 @@ import type { Cutoffs } from './matchups';
 import { isGoodMatchup, matchups } from './matchups';
 import type { Pokemon } from './pokemon';
 import { buildPokemon } from './pokemon';
-import type { Type } from './types';
-import { AllTypes } from './types';
+import type { Type, TypeChart } from './types';
+import { MODERN_CHART } from './types';
 
 export interface TypeCoverage {
   readonly type: Type;
@@ -16,9 +16,13 @@ export interface TeamSummary {
   readonly uncovered: readonly Type[];
 }
 
-export function teamSummary(team: readonly Pokemon[], cutoffs: Cutoffs): TeamSummary {
+export function teamSummary(
+  team: readonly Pokemon[],
+  cutoffs: Cutoffs,
+  chart: TypeChart = MODERN_CHART,
+): TeamSummary {
   const goodByMember = team.map((pokemon) => matchups(pokemon, cutoffs).good);
-  const coverage = AllTypes.map((type) => ({
+  const coverage = chart.types.map((type) => ({
     type,
     memberIndexes: goodByMember.flatMap((good, index) => (good.includes(type) ? [index] : [])),
   }));
@@ -35,16 +39,27 @@ export interface PairingCoverage {
   readonly memberIndexes: readonly number[];
 }
 
+const pairingsByChart = new Map<TypeChart, readonly Pokemon[]>();
+
 /** An enemy of every single type and every pair of types, each pair once. */
-export const AllPairings: readonly Pokemon[] = AllTypes.flatMap((type1, index) =>
-  AllTypes.slice(index).map((type2) => buildPokemon(type1, type2, [])),
-);
+export function pairingsIn(chart: TypeChart): readonly Pokemon[] {
+  const known = pairingsByChart.get(chart);
+  if (known) return known;
+  const pairings = chart.types.flatMap((type1, index) =>
+    chart.types.slice(index).map((type2) => buildPokemon(type1, type2, [])),
+  );
+  pairingsByChart.set(chart, pairings);
+  return pairings;
+}
+
+export const AllPairings: readonly Pokemon[] = pairingsIn(MODERN_CHART);
 
 export function pairingCoverage(
   team: readonly Pokemon[],
   cutoffs: Cutoffs,
+  chart: TypeChart = MODERN_CHART,
 ): readonly PairingCoverage[] {
-  return AllPairings.map((pairing) => ({
+  return pairingsIn(chart).map((pairing) => ({
     pairing,
     memberIndexes: team.flatMap((pokemon, index) =>
       isGoodMatchup(pokemon, pairing, cutoffs) ? [index] : [],

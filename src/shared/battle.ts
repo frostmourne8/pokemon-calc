@@ -1,11 +1,10 @@
 import type { AttackReport, Ratio } from './matchups';
-import { bestAttacks, matchupRatio } from './matchups';
+import { bestAttacks, matchupRatio, possibleAttacks } from './matchups';
 import type { Pokemon } from './pokemon';
 import { pokemonTypes } from './pokemon';
-import { AllTypes } from './types';
 
 /**
- * Compares three sets of attacks: every type ("best", "scariest"), each side's own types ("typed"),
+ * Compares three sets of attacks: every type it could have ("best", "scariest"), each side's own types ("typed"),
  * and the attacks each side has ("used").
  */
 export interface BattleSummary {
@@ -21,9 +20,9 @@ export interface BattleSummary {
 }
 
 export function battleSummary(p1: Pokemon, p2: Pokemon): BattleSummary {
-  const best = bestAttacks(AllTypes, p1, p2);
+  const best = bestAttacks(possibleAttacks(p1), p1, p2);
   const bestTyped = bestAttacks(pokemonTypes(p1), p1, p2);
-  const scariest = bestAttacks(AllTypes, p2, p1);
+  const scariest = bestAttacks(possibleAttacks(p2), p2, p1);
   const scariestTyped = bestAttacks(pokemonTypes(p2), p2, p1);
   const bestUsed = bestAttacks(p1.attacks, p1, p2);
   const scariestUsed = bestAttacks(p2.attacks, p2, p1);

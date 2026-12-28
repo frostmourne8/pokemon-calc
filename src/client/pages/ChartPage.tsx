@@ -1,7 +1,8 @@
 import type { JSX } from 'preact';
 import { formatTimes } from '../../shared/format';
 import type { Type } from '../../shared/types';
-import { AllTypes, effectiveness } from '../../shared/types';
+import { effectiveness } from '../../shared/types';
+import { chart, generation } from '../state/picks';
 import { typeStyle } from '../type-colors';
 import styles from './ChartPage.module.css';
 
@@ -22,16 +23,17 @@ function Cell({ attack, target }: { readonly attack: Type; readonly target: Type
 }
 
 export function ChartPage(): JSX.Element {
+  const { types } = chart.value;
   return (
     <>
       <h1>Type chart</h1>
-      <p>Rows attack, columns defend. Blank squares are normal damage, 1×.</p>
+      <p>{`Gen ${generation.value}. Rows attack, columns defend. Blank squares are normal damage, 1×.`}</p>
       <div class={styles.scroller} role="region" aria-label="Type chart table" tabIndex={0}>
         <table class={styles.chart}>
           <thead>
             <tr>
               <td />
-              {AllTypes.map((type) => (
+              {types.map((type) => (
                 <th key={type.name} scope="col" style={typeStyle(type.name)}>
                   <span class={styles.vertical}>{type.label}</span>
                 </th>
@@ -39,12 +41,12 @@ export function ChartPage(): JSX.Element {
             </tr>
           </thead>
           <tbody>
-            {AllTypes.map((attack) => (
+            {types.map((attack) => (
               <tr key={attack.name}>
                 <th scope="row" style={typeStyle(attack.name)}>
                   {attack.label}
                 </th>
-                {AllTypes.map((target) => (
+                {types.map((target) => (
                   <Cell key={target.name} attack={attack} target={target} />
                 ))}
               </tr>

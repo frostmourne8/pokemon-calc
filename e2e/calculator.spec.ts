@@ -178,7 +178,7 @@ test('builds a team', async ({ page }, testInfo) => {
   await choice(page, 'Pokémon 2', 'Types', 'Ground').click();
   const steel = page.getByRole('button', { name: 'Steel: covered by Fire, Water/Ground' });
   await steel.click();
-  await expect(page.getByRole('status')).toContainText('Covered by Fire, Water/Ground');
+  await expect(page.getByRole('region', { name: 'Coverage' }).getByRole('status')).toContainText('Covered by Fire, Water/Ground');
   await expectNoSidewaysScroll(page);
   await captureScreen(page, testInfo, 'team');
 
@@ -274,4 +274,32 @@ test('keeps a team built in one tab when another tab changes something', async (
   await choice(other, 'Your Pokémon', 'Types', 'Water').click();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Pokémon 1' })).toBeVisible();
+});
+
+test('finds real Pokémon, suggests teammates and follows the generation', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await page.getByLabel('Search by name').fill('garch');
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(2);
+  await captureScreen(page, testInfo, 'search');
+  await page.getByRole('option', { name: /^Garchomp/ }).click();
+  const matching = page.getByRole('region', { name: 'Pokémon with these types' });
+  await expect(matching.getByRole('button', { name: 'Choose Garchomp' })).toHaveAttribute('aria-pressed', 'true');
+  await matching.scrollIntoViewIfNeeded();
+  const art = matching.getByRole('button', { name: 'Choose Garchomp' }).locator('img');
+  await expect.poll(() => art.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(96);
+  await captureScreen(page, testInfo, 'real-pokemon');
+
+  await page.getByRole('link', { name: 'Team', exact: true }).click();
+  const suggestions = page.getByRole('list', { name: 'Suggested teammates' });
+  await suggestions.getByRole('button').first().click();
+  await expect(page.getByRole('list', { name: 'Team members' }).getByRole('heading')).toHaveCount(1);
+  await suggestions.getByRole('button').last().scrollIntoViewIfNeeded();
+  await captureScreen(page, testInfo, 'suggested-teammates');
+
+  await page.getByLabel('Generation').selectOption('1');
+  await page.getByRole('link', { name: 'Type chart' }).click();
+  await expect(page.getByRole('columnheader')).toHaveCount(15);
+  await page.reload();
+  await expect(page.getByLabel('Generation')).toHaveValue('1');
+  await captureScreen(page, testInfo, 'chart-gen-1');
 });

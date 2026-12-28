@@ -1,7 +1,7 @@
 import { batch, effect } from '@preact/signals';
 import type { Cutoffs } from '../../shared/matchups';
 import { MAX_ATTACKS } from '../../shared/pokemon';
-import { isTypeName } from '../../shared/types';
+import { GENERATIONS, isTypeName, LATEST_GENERATION } from '../../shared/types';
 import type { AttackLookup, BattleMember, Pick, TeamMember } from './picks';
 import {
   attackLookup,
@@ -10,6 +10,7 @@ import {
   battleRight,
   cutoffs,
   EMPTY_PICK,
+  generation,
   isValidCutoff,
   MAX_NAME_LENGTH,
   MAX_TEAM,
@@ -40,6 +41,8 @@ interface Save {
   readonly pokemonMember?: unknown;
   readonly team: readonly TeamMember[];
   readonly cutoffs: Cutoffs;
+  /** Missing from saves made before there was a choice. */
+  readonly generation?: unknown;
 }
 
 export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -48,13 +51,14 @@ export function isRecord(value: unknown): value is Readonly<Record<string, unkno
 
 function isPick(value: unknown): value is Pick {
   if (!isRecord(value)) return false;
-  const { type1, type2, attacks } = value;
+  const { type1, type2, attacks, species } = value;
   const typesValid =
     type1 === null
       ? type2 === null
       : isTypeName(type1) && (type2 === null || (isTypeName(type2) && type2 !== type1));
   return (
     typesValid &&
+    (species === undefined || Number.isInteger(species)) &&
     Array.isArray(attacks) &&
     attacks.length <= MAX_ATTACKS &&
     attacks.every(isTypeName) &&
@@ -125,6 +129,7 @@ export function loadPicks(): void {
     battleMember.value = toMember(save.battleMember, save.team);
     pokemonMember.value = toMember(save.pokemonMember, save.team) ?? 'custom';
     cutoffs.value = save.cutoffs;
+    generation.value = GENERATIONS.find((known) => known === save.generation) ?? LATEST_GENERATION;
   });
 }
 
@@ -151,6 +156,7 @@ export function startSavingPicks(): () => void {
       pokemonMember: pokemonMember.value,
       team: team.value,
       cutoffs: cutoffs.value,
+      generation: generation.value,
     };
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));

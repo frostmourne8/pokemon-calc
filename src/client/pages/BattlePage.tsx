@@ -53,12 +53,14 @@ interface AttacksProps {
   readonly title: string;
   readonly used: AttackReport;
   readonly any: AttackReport;
+  /** Whether "any" is limited to what a real Pokémon can learn. */
+  readonly learnt: boolean;
 }
 
-function Attacks({ title, used, any }: AttacksProps): JSX.Element {
+function Attacks({ title, used, any, learnt }: AttacksProps): JSX.Element {
   const rows = [
     { scope: 'used', heading: 'Used', report: used },
-    { scope: 'any type', heading: 'Any type', report: any },
+    { scope: 'any type', heading: learnt ? 'Any it can learn' : 'Any type', report: any },
   ];
   return (
     <Section title={title}>
@@ -86,18 +88,25 @@ function BattleResults({
   readonly right: Pokemon;
 }): JSX.Element {
   const summary = battleSummary(left, right);
+  const real = left.learnable !== undefined || right.learnable !== undefined;
   return (
     <div class={styles.results}>
       <div>
         <Edge title="With these attacks" edge={summary.usedEdge} />
-        <Edge title="With any attack type" edge={summary.edge} />
+        <Edge title={real ? 'With any attack they can learn' : 'With any attack type'} edge={summary.edge} />
       </div>
       <div>
-        <Attacks title="Your best attacks" used={summary.bestUsed} any={summary.best} />
+        <Attacks
+          title="Your best attacks"
+          used={summary.bestUsed}
+          any={summary.best}
+          learnt={left.learnable !== undefined}
+        />
         <Attacks
           title="Their scariest attacks"
           used={summary.scariestUsed}
           any={summary.scariest}
+          learnt={right.learnable !== undefined}
         />
       </div>
     </div>

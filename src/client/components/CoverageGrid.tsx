@@ -4,7 +4,7 @@ import type { Pokemon } from '../../shared/pokemon';
 import { pokemonTypes } from '../../shared/pokemon';
 import type { PairingCoverage } from '../../shared/team';
 import { pairingCoverage } from '../../shared/team';
-import { cutoffs } from '../state/picks';
+import { chart, cutoffs } from '../state/picks';
 import type { GridSquare } from './TypeGrid';
 import { TypeGrid } from './TypeGrid';
 import styles from './TypeGrid.module.css';
@@ -50,13 +50,15 @@ function toSquare(coverage: PairingCoverage, members: readonly GridMember[]): Co
 /** Which type combinations the team covers at the current cutoff, and who covers them. */
 export function CoverageGrid({ members }: { readonly members: readonly GridMember[] }): JSX.Element {
   const currentCutoffs = cutoffs.value;
+  const currentChart = chart.value;
   const squares = useMemo(
     () =>
       pairingCoverage(
         members.map((member) => member.pokemon),
         currentCutoffs,
+        currentChart,
       ).map((coverage) => toSquare(coverage, members)),
-    [members, currentCutoffs],
+    [members, currentCutoffs, currentChart],
   );
   const covered = squares.filter((square) => square.covered).length;
   const highlighted = squares.filter((square) => square.highlighted).length;

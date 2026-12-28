@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { LocationProvider, Route, Router, useLocation } from 'preact-iso';
 import { useEffect } from 'preact/hooks';
+import { GenerationSelect } from './components/GenerationSelect';
 import { TabNav } from './components/TabNav';
 import { BattlePage } from './pages/BattlePage';
 import { ChartPage } from './pages/ChartPage';
@@ -20,7 +21,10 @@ export function App(): JSX.Element {
   return (
     <LocationProvider>
       <header class={styles.header}>
-        <TabNav />
+        <div class={styles.bar}>
+          <TabNav />
+          <GenerationSelect />
+        </div>
       </header>
       <main class={styles.main}>
         <Router>

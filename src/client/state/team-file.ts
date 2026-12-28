@@ -26,10 +26,11 @@ export function parseTeamFile(text: string): readonly TeamMember[] | null {
   const members: unknown = file.team;
   if (!Array.isArray(members) || members.length === 0 || members.length > MAX_TEAM) return null;
   if (!members.every(isTeamMember)) return null;
-  return members.map(({ type1, type2, attacks, name }) => ({
+  return members.map(({ type1, type2, attacks, species, name }) => ({
     type1,
     type2,
     attacks,
+    ...(species === undefined ? {} : { species }),
     ...(name === undefined ? {} : { name }),
   }));
 }

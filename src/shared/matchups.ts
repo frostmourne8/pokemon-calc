@@ -1,7 +1,7 @@
 import type { Pokemon } from './pokemon';
 import { buildPokemon, pokemonTypes } from './pokemon';
 import type { Type } from './types';
-import { AllTypes, effectiveness } from './types';
+import { chartOf, effectiveness } from './types';
 
 /**
  * Damage dealt relative to damage taken. `Infinity`: the enemy cannot damage you; `0`: you cannot
@@ -52,18 +52,28 @@ export function attackMultiplier(attack: Type, source: Pokemon, target: Pokemon)
   return defenceMultiplier(attack, target) * bonus;
 }
 
+/** Every type in the Pokémon's generation. */
+function typesAround(pokemon: Pokemon): readonly Type[] {
+  return chartOf(pokemon.type1).types;
+}
+
+/** Every attack type it could have. */
+export function possibleAttacks(pokemon: Pokemon): readonly Type[] {
+  return pokemon.learnable ?? typesAround(pokemon);
+}
+
 export function matchupRatio(own: number, enemy: number): Ratio {
   if (own === 0 && enemy === 0) return null;
   return own / enemy;
 }
 
-/** The attacks that do the most damage, with ties listed together. */
+/** The attacks that do the most damage, with ties listed together. No attacks do no damage. */
 export function bestAttacks(
   attacks: readonly Type[],
   source: Pokemon,
   target: Pokemon,
 ): AttackReport {
-  const multiplier = Math.max(...attacks.map((attack) => attackMultiplier(attack, source, target)));
+  const multiplier = Math.max(0, ...attacks.map((attack) => attackMultiplier(attack, source, target)));
   return {
     types: attacks.filter((attack) => attackMultiplier(attack, source, target) === multiplier),
     multiplier,
@@ -77,10 +87,13 @@ function compareRatios(a: Ratio, b: Ratio): number {
   return b - a;
 }
 
-/** Groups every type by a value, highest first and `null` last. */
-function groupTypes<V extends Ratio>(valueOf: (type: Type) => V): readonly TypeGroup<V>[] {
+/** Groups types by a value, highest first and `null` last. */
+function groupTypes<V extends Ratio>(
+  allTypes: readonly Type[],
+  valueOf: (type: Type) => V,
+): readonly TypeGroup<V>[] {
   const groups = new Map<V, Type[]>();
-  for (const type of AllTypes) {
+  for (const type of allTypes) {
     const value = valueOf(type);
     const group = groups.get(value);
     if (group) group.push(type);
@@ -132,17 +145,17 @@ export function isGoodMatchup(pokemon: Pokemon, enemy: Pokemon, cutoffs: Cutoffs
 
 /** Damage dealt to each type by the best of the given attacks. */
 export function attackGroups(source: Pokemon, attacks: readonly Type[]): readonly TypeGroup<number>[] {
-  return groupTypes((target) => damageTo(target, source, attacks));
+  return groupTypes(typesAround(source), (target) => damageTo(target, source, attacks));
 }
 
 /** Damage dealt relative to damage taken, against each type. */
 export function ratioGroups(source: Pokemon, attacks: readonly Type[]): readonly TypeGroup[] {
-  return groupTypes((target) => ratioAgainst(target, source, attacks));
+  return groupTypes(typesAround(source), (target) => ratioAgainst(target, source, attacks));
 }
 
 /** Damage taken from each attack type. */
 export function defences(pokemon: Pokemon): readonly TypeGroup<number>[] {
-  return groupTypes((attack) => defenceMultiplier(attack, pokemon));
+  return groupTypes(typesAround(pokemon), (attack) => defenceMultiplier(attack, pokemon));
 }
 
 function goodTargets(
@@ -150,21 +163,22 @@ function goodTargets(
   attacks: readonly Type[],
   cutoffs: Cutoffs,
 ): readonly Type[] {
-  return AllTypes.filter((target) => isGood(ratioAgainst(target, source, attacks), cutoffs));
+  return typesAround(source).filter((target) => isGood(ratioAgainst(target, source, attacks), cutoffs));
 }
 
 export function matchups(pokemon: Pokemon, cutoffs: Cutoffs): Matchups {
   const good = goodTargets(pokemon, pokemon.attacks, cutoffs);
-  const bad = AllTypes.filter((target) =>
+  const bad = typesAround(pokemon).filter((target) =>
     isBad(ratioAgainst(target, pokemon, pokemon.attacks), cutoffs),
   );
   return { good, bad };
 }
 
-/** Attack types the Pokémon lacks that would each add at least one good matchup. */
+/** Attack types the Pokémon lacks and could have that would each add at least one good matchup. */
 export function addedCoverage(pokemon: Pokemon, cutoffs: Cutoffs): readonly AddedCoverage[] {
   const alreadyGood = goodTargets(pokemon, pokemon.attacks, cutoffs);
-  return AllTypes.filter((attack) => !pokemon.attacks.includes(attack))
+  return possibleAttacks(pokemon)
+    .filter((attack) => !pokemon.attacks.includes(attack))
     .map((attack) => ({
       attack,
       targets: goodTargets(pokemon, [attack], cutoffs).filter((t) => !alreadyGood.includes(t)),

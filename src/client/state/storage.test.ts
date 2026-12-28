@@ -9,6 +9,7 @@ import {
   battleRight,
   cutoffs,
   EMPTY_PICK,
+  generation,
   opponentPick,
   pokemonMember,
   pokemonPick,
@@ -162,8 +163,8 @@ describe('unusable saved data', () => {
     ['seven members', JSON.stringify({ ...VALID, team: Array.from({ length: 7 }, () => FIRE) })],
     ['a name that is not text', JSON.stringify({ ...VALID, team: [{ ...FIRE, name: 5 }] })],
     [
-      'a name over 20 characters',
-      JSON.stringify({ ...VALID, team: [{ ...FIRE, name: 'x'.repeat(21) }] }),
+      'a name over 30 characters',
+      JSON.stringify({ ...VALID, team: [{ ...FIRE, name: 'x'.repeat(31) }] }),
     ],
     ['a negative cutoff', JSON.stringify({ ...VALID, cutoffs: { upper: -1, lower: 0.5 } })],
   ])('falls back to defaults for %s', (_, saved) => {
@@ -210,6 +211,36 @@ describe('another browser tab', () => {
     expectDefaults();
     stop();
     saveFromAnotherTab(JSON.stringify(VALID));
+    expectDefaults();
+  });
+});
+
+describe('real Pokémon and generation', () => {
+  it('keeps them, starting at the latest generation for older saves', () => {
+    const garchomp: Pick = { type1: 'Dra', type2: 'Gro', attacks: ['Fir'], species: 445 };
+    const stop = startSavingPicks();
+    pokemonPick.value = garchomp;
+    generation.value = 4;
+    stop();
+    resetPicks();
+    loadPicks();
+    expect(pokemonPick.value).toEqual(garchomp);
+    expect(generation.value).toBe(4);
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(VALID));
+    loadPicks();
+    expect(generation.value).toBe(9);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...VALID, generation: 40 }));
+    loadPicks();
+    expect(generation.value).toBe(9);
+  });
+
+  it('ignores a save with a broken Pokémon number', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...VALID, pokemon: { ...FIRE, species: 'Garchomp' } }),
+    );
+    loadPicks();
     expectDefaults();
   });
 });

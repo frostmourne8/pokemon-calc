@@ -120,3 +120,11 @@ test('changing tab leaves the tab names where they are', async ({ page }) => {
     });
   }
 });
+
+test('searching by name moves nothing', async ({ page }) => {
+  await page.goto('/');
+  await inGroup(page, 'Types', 'Fire').click();
+  const search = page.getByLabel('Search by name');
+  await expectNothingMoves(page, 'typing a name', () => search.fill('garch'));
+  await expectNothingMoves(page, 'going back', () => search.press('Escape'));
+});

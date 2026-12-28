@@ -1,7 +1,8 @@
 import type { Cutoffs, Ratio } from './matchups';
 import { isBad, isGood, matchupAgainst } from './matchups';
 import type { Pokemon } from './pokemon';
-import { AllPairings } from './team';
+import { pairingsIn } from './team';
+import { chartOf } from './types';
 
 export type Grade = 'very-good' | 'good' | 'neutral' | 'bad' | 'very-bad';
 
@@ -31,7 +32,7 @@ export function gradeOf(ratio: Ratio, cutoffs: Cutoffs): Grade {
 
 /** How the Pokémon does against every type combination. */
 export function pairingGrades(pokemon: Pokemon, cutoffs: Cutoffs): readonly PairingGrade[] {
-  return AllPairings.map((pairing) => {
+  return pairingsIn(chartOf(pokemon.type1)).map((pairing) => {
     const ratio = matchupAgainst(pokemon, pairing);
     return { pairing, ratio, grade: gradeOf(ratio, cutoffs) };
   });
@@ -42,7 +43,7 @@ export function pairingGradesAgainst(
   opponent: Pokemon,
   cutoffs: Cutoffs,
 ): readonly PairingGrade[] {
-  return AllPairings.map((pairing) => {
+  return pairingsIn(chartOf(opponent.type1)).map((pairing) => {
     const ratio = matchupAgainst(pairing, opponent);
     return { pairing, ratio, grade: gradeOf(ratio, cutoffs) };
   });

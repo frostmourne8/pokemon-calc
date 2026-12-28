@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
+/** Lists of results, which change with what is being worked out. */
+const RESULT_LISTS =
+  'section:has([aria-label="Pokémon with these types"]), section:has([aria-label="Suggested teammates"])';
+
 /** What people aim at or read by position. Grid squares are covered by the box around the grid. */
 const WATCHED = 'button:not([data-square]), a, input[type="text"], h1, [data-testid="type-callout"], div:has(> table)';
 
@@ -18,11 +22,16 @@ export async function expectNothingMoves(
   action: () => Promise<unknown>,
   ignore = '[data-never]',
 ): Promise<void> {
-  const measure = (args: { selector: string; ignored: string; compare: boolean }): readonly string[] => {
+  const measure = (args: {
+    selector: string;
+    ignored: string;
+    results: string;
+    compare: boolean;
+  }): readonly string[] => {
     const watched: Watched = window;
     const places = new Map<Element, { x: number; y: number; textY: number }>();
     for (const element of document.querySelectorAll(args.selector)) {
-      if (element.closest(args.ignored)) continue;
+      if (element.closest(args.ignored) || element.closest(args.results)) continue;
       const box = element.getBoundingClientRect();
       if (box.width === 0) continue;
       // The text can move inside a button that stays put.
@@ -47,8 +56,8 @@ export async function expectNothingMoves(
       return [`${element.tagName} "${name}" by ${moves.join(', ')}`];
     });
   };
-  await page.evaluate(measure, { selector: WATCHED, ignored: ignore, compare: false });
+  await page.evaluate(measure, { selector: WATCHED, ignored: ignore, results: RESULT_LISTS, compare: false });
   await action();
-  const moved = await page.evaluate(measure, { selector: WATCHED, ignored: ignore, compare: true });
+  const moved = await page.evaluate(measure, { selector: WATCHED, ignored: ignore, results: RESULT_LISTS, compare: true });
   expect.soft(moved.slice(0, 4), `moved by ${what}`).toEqual([]);
 }

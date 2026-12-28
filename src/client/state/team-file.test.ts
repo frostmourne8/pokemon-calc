@@ -25,7 +25,12 @@ it.each([
   ['no members', file({ team: [] })],
   ['seven members', file({ team: Array.from({ length: 7 }, () => FIRE) })],
   ['an unknown type', file({ team: [{ ...FIRE, type1: 'Fire' }] })],
-  ['a name over 20 characters', file({ team: [{ ...FIRE, name: 'x'.repeat(21) }] })],
+  ['a name over 30 characters', file({ team: [{ ...FIRE, name: 'x'.repeat(31) }] })],
 ])('rejects %s', (_, text) => {
   expect(parseTeamFile(text)).toBeNull();
+});
+
+it('keeps which Pokémon a member is', () => {
+  const garchomp = { type1: 'Dra', type2: 'Gro', attacks: [], species: 445, name: 'Garchomp' } as const;
+  expect(parseTeamFile(teamFileText([garchomp]))).toEqual([garchomp]);
 });

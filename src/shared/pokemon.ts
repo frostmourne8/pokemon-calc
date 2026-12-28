@@ -6,6 +6,8 @@ export interface Pokemon {
   readonly type2?: Type;
   /** The attack types used in calculations: the chosen ones, then own types in any free slots. */
   readonly attacks: readonly Type[];
+  /** Every attack type it could have; missing when that isn't known, so any type could be. */
+  readonly learnable?: readonly Type[];
 }
 
 export const MAX_ATTACKS = 4;
@@ -21,13 +23,14 @@ export function buildPokemon(
   type1: Type,
   type2: Type | undefined,
   chosenAttacks: readonly Type[],
+  learnable?: readonly Type[],
 ): Pokemon {
   const ownTypes = type2 && type2 !== type1 ? { type1, type2 } : { type1 };
   const attacks = new Set(chosenAttacks);
   for (const type of Object.values(ownTypes)) {
-    if (attacks.size < MAX_ATTACKS) attacks.add(type);
+    if (attacks.size < MAX_ATTACKS && (learnable?.includes(type) ?? true)) attacks.add(type);
   }
-  return { ...ownTypes, attacks: [...attacks] };
+  return { ...ownTypes, attacks: [...attacks], ...(learnable && { learnable }) };
 }
 
 /** An opponent, whose own types always count as attacks on top of any others it might have. */
@@ -35,9 +38,10 @@ export function buildOpponent(
   type1: Type,
   type2: Type | undefined,
   extraAttacks: readonly Type[],
+  learnable?: readonly Type[],
 ): Pokemon {
-  const opponent = buildPokemon(type1, type2, []);
-  return { ...opponent, attacks: [...new Set([...pokemonTypes(opponent), ...extraAttacks])] };
+  const opponent = buildPokemon(type1, type2, [], learnable);
+  return { ...opponent, attacks: [...new Set([...opponent.attacks, ...extraAttacks])] };
 }
 
 export function parsePokemon(text: string): Pokemon {

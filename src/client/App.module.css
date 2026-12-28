@@ -2,6 +2,21 @@
   background: var(--surface);
 }
 
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  max-width: var(--content-width);
+  margin-inline: auto;
+}
+
+/* The generation goes above the tabs when they don't fit side by side. */
+@media (max-width: 45rem) {
+  .bar {
+    flex-flow: column-reverse nowrap;
+  }
+}
+
 .main {
   display: grid;
   gap: var(--space-5);
