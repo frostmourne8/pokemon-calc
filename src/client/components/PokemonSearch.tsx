@@ -1,9 +1,10 @@
 import type { JSX } from 'preact';
 import { useId, useState } from 'preact/hooks';
 import { toType } from '../../shared/types';
+import { gameWithoutIt } from '../../shared/games';
 import type { DexEntry } from '../pokedex/pokedex';
 import { nameOfPokemon, pokedexFor, searchPokemon } from '../pokedex/pokedex';
-import { generation } from '../state/picks';
+import { game } from '../state/picks';
 import styles from './PokemonSearch.module.css';
 import { Sprite } from './Sprite';
 import { TypeChip } from './TypeChip';
@@ -27,7 +28,7 @@ export function PokemonSearch({ species, onChoose }: PokemonSearchProps): JSX.El
   const optionId = (index: number): string => `${id}-${index}`;
   const chosenName = species === undefined ? '' : (nameOfPokemon(species) ?? '');
   const results =
-    text === null ? [] : searchPokemon(pokedexFor(generation.value), text, MAX_RESULTS);
+    text === null ? [] : searchPokemon(pokedexFor(game.value), text, MAX_RESULTS);
   const searching = text !== null && text.trim() !== '';
 
   function close(): void {
@@ -107,7 +108,7 @@ export function PokemonSearch({ species, onChoose }: PokemonSearchProps): JSX.El
               </li>
             ))}
             {results.length === 0 && (
-              <li class={styles.none}>{`No Pokémon in Gen ${generation.value} has that in its name.`}</li>
+              <li class={styles.none}>{`No Pokémon in ${gameWithoutIt(game.value)} has that in its name.`}</li>
             )}
           </ul>
         )}

@@ -7,6 +7,8 @@ import { defineConfig } from '@playwright/test';
 const isCI = Boolean(process.env.CI);
 const PORT = 5175;
 const BASE_URL = `http://localhost:${PORT}`;
+/** The columns only sit side by side on wide windows. */
+const WIDE_ONLY = '**/wide.spec.ts';
 const browserChannel = isCI ? {} : { channel: 'msedge' };
 
 export default defineConfig({
@@ -19,6 +21,7 @@ export default defineConfig({
   projects: [
     {
       name: 'phone',
+      testIgnore: WIDE_ONLY,
       use: {
         ...browserChannel,
         viewport: { width: 390, height: 844 },
@@ -28,9 +31,15 @@ export default defineConfig({
     },
     {
       name: 'tablet',
+      testIgnore: WIDE_ONLY,
       use: { ...browserChannel, viewport: { width: 820, height: 1180 }, hasTouch: true },
     },
-    { name: 'desktop', use: { ...browserChannel, viewport: { width: 1280, height: 800 } } },
+    {
+      name: 'desktop',
+      testIgnore: WIDE_ONLY,
+      use: { ...browserChannel, viewport: { width: 1280, height: 800 } },
+    },
+    { name: 'wide', use: { ...browserChannel, viewport: { width: 1600, height: 900 } } },
   ],
   webServer: {
     command: `node node_modules/vite/bin/vite.js --port ${PORT} --strictPort`,

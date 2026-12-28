@@ -16,9 +16,11 @@
   --on-covered: #14182a;
   --strong-soft: #bfe6c5;
   /* Matchup grades. The green and red differ in brightness too, for colour-blind readers. */
+  --common: color-mix(in srgb, var(--text) 60%, transparent);
   --good: #15803d;
   --neutral: #eeeff3;
   --bad: #8f1414;
+  --on-grade: rgb(255 255 255 / 80%);
   --weak-soft: #f7d0c8;
   --immune-soft: #1d2440;
   --on-immune: #ffffff;
@@ -62,6 +64,13 @@
     --weak-soft: #6d2f2b;
     --immune-soft: #edf0fb;
     --on-immune: #161a2e;
+  }
+}
+
+/* Wide windows get three columns: see pages.module.css, which has the same condition. */
+@media (min-width: 88rem) and (min-height: 40rem) {
+  :root {
+    --content-width: 110rem;
   }
 }
 

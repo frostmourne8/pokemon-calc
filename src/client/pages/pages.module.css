@@ -1,4 +1,10 @@
 /* Layout shared by the pages. */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
 .split {
   display: grid;
   gap: var(--space-5) var(--space-6);
@@ -10,6 +16,12 @@
   padding: var(--space-4);
   border-radius: var(--radius-l);
   background: var(--surface);
+}
+
+/* One card, whose parts become cards of their own where there is room for a column each. */
+.part + .part {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-5);
 }
 
 .controls {
@@ -44,5 +56,75 @@
 
   .results {
     padding: var(--space-5);
+  }
+}
+
+/*
+ * Wide windows show three columns that scroll on their own, so the page fills the window exactly
+ * instead of scrolling. The heading and what comes with it share the line above them.
+ */
+@media (min-width: 88rem) and (min-height: 40rem) {
+  :global(#app):has(.workspace) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  :global(#app):has(.workspace) > main {
+    flex: 1;
+    grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+    min-height: 0;
+    padding-block: var(--space-4);
+  }
+
+  .workspace {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-4) var(--space-5);
+    align-items: center;
+    min-height: 0;
+  }
+
+  /* The middle column fits the whole grid of type combinations. A page can set its own. */
+  .columns {
+    display: grid;
+    grid-row: 2;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: var(--columns, minmax(0, 1fr) 37.5rem minmax(0, 1fr));
+    grid-column: 1 / -1;
+    gap: var(--space-5);
+    height: 100%;
+    min-height: 0;
+  }
+
+  .column {
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  /* Leaves room for the outlines of what is chosen or focused, which scrolling would cut off. */
+  .column:not(.results, .part) {
+    margin: calc(-1 * var(--space-2));
+    padding: var(--space-2);
+    max-height: calc(100% + 2 * var(--space-2));
+  }
+
+  /* Its children are the columns. */
+  .columns > .spread {
+    display: contents;
+  }
+
+  .part {
+    min-width: 0;
+    padding: var(--space-5);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+  }
+
+  .part + .part {
+    border-top: 0;
   }
 }

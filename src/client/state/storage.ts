@@ -1,7 +1,9 @@
 import { batch, effect } from '@preact/signals';
+import type { Game } from '../../shared/games';
+import { DEFAULT_GAME, findGame, mainGameOf } from '../../shared/games';
 import type { Cutoffs } from '../../shared/matchups';
 import { MAX_ATTACKS } from '../../shared/pokemon';
-import { GENERATIONS, isTypeName, LATEST_GENERATION } from '../../shared/types';
+import { GENERATIONS, isTypeName } from '../../shared/types';
 import type { AttackLookup, BattleMember, Pick, TeamMember } from './picks';
 import {
   attackLookup,
@@ -10,7 +12,8 @@ import {
   battleRight,
   cutoffs,
   EMPTY_PICK,
-  generation,
+  chosenGame,
+  includeDlc,
   isValidCutoff,
   MAX_NAME_LENGTH,
   MAX_TEAM,
@@ -18,6 +21,9 @@ import {
   pokemonMember,
   pokemonPick,
   pokemonView,
+  suggestExtras,
+  suggestionGoal,
+  suggestionView,
   team,
 } from './picks';
 
@@ -41,8 +47,14 @@ interface Save {
   readonly pokemonMember?: unknown;
   readonly team: readonly TeamMember[];
   readonly cutoffs: Cutoffs;
-  /** Missing from saves made before there was a choice. */
+  /** Missing from saves made before there was a choice of games. */
+  readonly game?: unknown;
+  readonly includeDlc?: unknown;
+  /** Only in saves made when the choice was between whole generations. */
   readonly generation?: unknown;
+  readonly suggestionGoal?: unknown;
+  readonly suggestExtras?: unknown;
+  readonly suggestionView?: unknown;
 }
 
 export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -115,6 +127,11 @@ function toMember(saved: unknown, members: readonly TeamMember[]): BattleMember 
   return typeof saved === 'number' && members[saved] !== undefined ? saved : null;
 }
 
+function toGame(save: Save): Game {
+  const generation = GENERATIONS.find((known) => known === save.generation);
+  return findGame(save.game) ?? (generation ? mainGameOf(generation) : DEFAULT_GAME);
+}
+
 export function loadPicks(): void {
   const save = readSave();
   if (save === null) return;
@@ -129,7 +146,11 @@ export function loadPicks(): void {
     battleMember.value = toMember(save.battleMember, save.team);
     pokemonMember.value = toMember(save.pokemonMember, save.team) ?? 'custom';
     cutoffs.value = save.cutoffs;
-    generation.value = GENERATIONS.find((known) => known === save.generation) ?? LATEST_GENERATION;
+    chosenGame.value = toGame(save);
+    includeDlc.value = save.includeDlc === true;
+    suggestionGoal.value = save.suggestionGoal === 'common' ? 'common' : 'total';
+    suggestExtras.value = save.suggestExtras !== false;
+    suggestionView.value = save.suggestionView === 'attacks' ? 'attacks' : 'teammates';
   });
 }
 
@@ -156,7 +177,11 @@ export function startSavingPicks(): () => void {
       pokemonMember: pokemonMember.value,
       team: team.value,
       cutoffs: cutoffs.value,
-      generation: generation.value,
+      game: chosenGame.value.id,
+      includeDlc: includeDlc.value,
+      suggestionGoal: suggestionGoal.value,
+      suggestExtras: suggestExtras.value,
+      suggestionView: suggestionView.value,
     };
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));

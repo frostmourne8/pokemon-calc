@@ -1,7 +1,10 @@
+import type { Signal } from '@preact/signals';
 import type { JSX } from 'preact';
 import { useMemo, useRef, useState } from 'preact/hooks';
+import { pairingKey } from '../../shared/team';
 import type { Type } from '../../shared/types';
-import { chart } from '../state/picks';
+import { linesWith } from '../pokedex/pokedex';
+import { chart, game } from '../state/picks';
 import { typeStyle } from '../type-colors';
 import { TypeChip } from './TypeChip';
 import styles from './TypeGrid.module.css';
@@ -9,6 +12,8 @@ import styles from './TypeGrid.module.css';
 /** How one type combination looks and reads in the grid. */
 export interface GridSquare {
   readonly types: readonly Type[];
+  /** Many Pokémon have these types, so the square is outlined. */
+  readonly common: boolean;
   /** Added to the types to name the square for screen readers. */
   readonly summary: string;
   /** Shown under the grid when the square is chosen. */
@@ -22,25 +27,30 @@ interface Position {
   readonly column: number;
 }
 
-/** The same key whichever way round the pair is given. */
-function pairingKey(types: readonly Type[]): string {
-  return [...new Set(types.map((type) => type.name))].sort().join('/');
-}
-
-function moveFrom({ row, column }: Position, key: string, last: number): Position | null {
+/** Where a key leads, passing over blanks; the same place if there is nothing further that way. */
+function moveFrom(
+  from: Position,
+  key: string,
+  last: number,
+  hasSquare: (position: Position) => boolean,
+): Position | null {
+  const { row, column } = from;
+  const indexes = Array.from({ length: last + 1 }, (_, index) => index);
+  const inRow = indexes.map((index) => ({ row, column: index })).filter(hasSquare);
+  const inColumn = indexes.map((index) => ({ row: index, column })).filter(hasSquare);
   switch (key) {
     case 'ArrowUp':
-      return { row: Math.max(row - 1, 0), column };
+      return inColumn.findLast((position) => position.row < row) ?? from;
     case 'ArrowDown':
-      return { row: Math.min(row + 1, last), column };
+      return inColumn.find((position) => position.row > row) ?? from;
     case 'ArrowLeft':
-      return { row, column: Math.max(column - 1, 0) };
+      return inRow.findLast((position) => position.column < column) ?? from;
     case 'ArrowRight':
-      return { row, column: Math.min(column + 1, last) };
+      return inRow.find((position) => position.column > column) ?? from;
     case 'Home':
-      return { row, column: 0 };
+      return inRow[0] ?? from;
     case 'End':
-      return { row, column: last };
+      return inRow.at(-1) ?? from;
     default:
       return null;
   }
@@ -48,6 +58,12 @@ function moveFrom({ row, column }: Position, key: string, last: number): Positio
 
 function typeNames(types: readonly Type[]): string {
   return types.map((type) => type.label).join('/');
+}
+
+/** How common the combination is, with the number behind it. */
+function rarity({ types, common }: GridSquare): string {
+  const lines = linesWith(types.map(({ name }) => name), game.value);
+  return `${common ? 'Common' : 'Rare'}: ${lines} evolution ${lines === 1 ? 'line' : 'lines'}`;
 }
 
 function Details({ square, prompt }: { readonly square: GridSquare | undefined; readonly prompt: string }): JSX.Element {
@@ -61,6 +77,7 @@ function Details({ square, prompt }: { readonly square: GridSquare | undefined; 
             ))}
           </span>
           <span>{square.details}</span>
+          <span class={styles.rarity}>{rarity(square)}</span>
         </>
       ) : (
         prompt
@@ -70,31 +87,46 @@ function Details({ square, prompt }: { readonly square: GridSquare | undefined; 
 }
 
 interface TypeGridProps {
-  /** One for every type combination. */
+  /** One for each type combination to show; the rest are left blank. */
   readonly squares: readonly GridSquare[];
+  /** The `pairingKey` of the chosen square, or null. */
+  readonly chosen: Signal<string | null>;
   /** Shown until a square is chosen. */
   readonly prompt: string;
   /** Some squares are highlighted, so the other covered ones step back. */
   readonly fadeOthers?: boolean;
 }
 
-/** A square for every one- and two-type enemy; single types run down the diagonal. */
-export function TypeGrid({ squares, prompt, fadeOthers = false }: TypeGridProps): JSX.Element {
+/** A square for each one- and two-type enemy given; single types run down the diagonal. */
+export function TypeGrid({ squares, chosen, prompt, fadeOthers = false }: TypeGridProps): JSX.Element {
   const { types } = chart.value;
   const last = types.length - 1;
   const [focused, setFocusable] = useState<Position>({ row: 0, column: 0 });
-  // Older generations have fewer types.
-  const focusable = { row: Math.min(focused.row, last), column: Math.min(focused.column, last) };
-  const [chosenKey, setChosenKey] = useState<string | null>(null);
+  const chosenKey = chosen.value;
   const tableRef = useRef<HTMLTableElement>(null);
   const byKey = useMemo(
     () => new Map(squares.map((square) => [pairingKey(square.types), square] as const)),
     [squares],
   );
 
+  function hasSquare({ row, column }: Position): boolean {
+    const rowType = types[row];
+    const columnType = types[column];
+    return Boolean(rowType && columnType && byKey.has(pairingKey([rowType, columnType])));
+  }
+
+  /** The last square used may be missing in another game. */
+  function firstSquare(): Position | undefined {
+    return types
+      .flatMap((_, row) => types.map((__, column) => ({ row, column })))
+      .find(hasSquare);
+  }
+
+  const focusable = hasSquare(focused) ? focused : firstSquare();
+
   function onKeyDown(event: KeyboardEvent, from: Position): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const to = moveFrom(from, event.key, last);
+    const to = moveFrom(from, event.key, last, hasSquare);
     if (to === null) return;
     event.preventDefault();
     setFocusable(to);
@@ -103,25 +135,32 @@ export function TypeGrid({ squares, prompt, fadeOthers = false }: TypeGridProps)
       ?.focus();
   }
 
-  function renderSquare(rowType: Type, columnType: Type, position: Position): JSX.Element | null {
+  function renderSquare(rowType: Type, columnType: Type, position: Position): JSX.Element {
     const key = pairingKey([rowType, columnType]);
     const square = byKey.get(key);
-    if (!square) return null;
+    if (!square) {
+      return (
+        <td key={columnType.name}>
+          <div class={styles.blank} />
+        </td>
+      );
+    }
     const { row, column } = position;
     const label = `${typeNames(square.types)}: ${square.summary}`;
     return (
       <td key={columnType.name}>
         <button
           type="button"
-          class={`${styles.square} ${square.className ?? ''}`}
+          class={`${styles.square} ${square.className ?? ''} ${square.common ? styles.common : ''}`}
           data-square={`${row}-${column}`}
-          tabIndex={row === focusable.row && column === focusable.column ? 0 : -1}
+          tabIndex={row === focusable?.row && column === focusable.column ? 0 : -1}
           aria-label={label}
+          aria-description={square.common ? 'Common' : undefined}
           title={label}
           aria-pressed={key === chosenKey}
           onClick={() => {
             setFocusable(position);
-            setChosenKey(key);
+            chosen.value = key === chosenKey ? null : key;
           }}
           onKeyDown={(event) => {
             onKeyDown(event, position);

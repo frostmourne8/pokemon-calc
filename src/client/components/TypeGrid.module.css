@@ -63,6 +63,25 @@
   transition: background-color var(--motion-fast);
 }
 
+/* A combination that no Pokémon has. */
+.blank {
+  height: 1.5rem;
+}
+
+/* Striped in the colour of covered squares, so that only the real gaps in a team stand out. */
+.team .blank {
+  --stripe: var(--covered);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--stripe) 0 3px,
+    color-mix(in srgb, var(--stripe) 60%, var(--surface)) 3px 6px
+  );
+}
+
+.team .highlighting .blank {
+  --stripe: var(--strong-soft);
+}
+
 .square.covered {
   border-color: transparent;
   background: var(--covered);
@@ -76,6 +95,7 @@
 }
 
 .square.highlighted {
+  --on-grade: var(--surface);
   border-color: transparent;
   background: var(--accent);
   color: var(--surface);
@@ -93,6 +113,16 @@
   background: var(--surface);
 }
 
+/* What a suggestion would add. The plus tells it from a highlighted square, which has a dot. */
+.square.filling {
+  --on-grade: var(--surface);
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
 /* One Pokémon's matchups. Both grades of good share a colour, as do both of bad, to show trends. */
 .square.veryGood,
 .square.good {
@@ -100,8 +130,8 @@
   background: var(--good);
 }
 
+/* Keeps its outline, which tells it from a combination that no Pokémon has. */
 .square.neutral {
-  border-color: transparent;
   background: var(--neutral);
 }
 
@@ -129,6 +159,22 @@
     0 -1px #fff;
 }
 
+/* Many Pokémon have these types. */
+.square.common {
+  border: 2px solid var(--common);
+  line-height: calc(1.5rem - 4px);
+}
+
+/*
+ * A dark line would be lost on these, so theirs is light, just inside the edge. `:where` lets the
+ * outlines for a chosen or focused square win.
+ */
+.square:where(.common):where(.highlighted, .filling, .good, .veryGood, .bad, .veryBad) {
+  --common: transparent;
+  outline: 2px solid var(--on-grade);
+  outline-offset: -3px;
+}
+
 .square[aria-pressed='true'] {
   outline: 3px solid var(--text);
   outline-offset: -1px;
@@ -142,6 +188,17 @@
   box-shadow: inset 0 0 0 5px var(--surface);
 }
 
+/* Belongs with the line above it. */
+.breakdown {
+  margin-top: calc(-1 * var(--space-2));
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.rarity {
+  color: var(--muted);
+}
+
 .details {
   display: flex;
   flex-wrap: wrap;
@@ -149,7 +206,7 @@
   align-items: center;
   align-content: start;
   /* Room for the longer details, so that what follows stays put. */
-  min-height: 5.5rem;
+  min-height: 7.25rem;
 }
 
 @media (min-width: 48rem) {

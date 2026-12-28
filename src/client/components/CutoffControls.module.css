@@ -1,34 +1,84 @@
 .controls {
-  display: grid;
+  display: flex;
   gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
 }
 
-.help {
-  max-width: 60ch;
+.stepper {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Two short lines, so both fit beside everything else. */
+.label {
+  width: min-content;
   color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.2;
 }
 
-.fields {
+.buttons {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: end;
+  align-items: center;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
 }
 
-.field {
-  display: grid;
-  gap: var(--space-1);
+.buttons button {
+  width: 2.5rem;
+  min-height: calc(var(--tap) - 2px);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1.25rem;
 }
 
-.field input {
-  width: 7rem;
+/* Fits the longest number, so that the buttons stay under the finger. */
+.value {
+  width: 3.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
-/* Always takes a line, so that a message moves nothing. */
-.errors {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-4);
-  min-height: 1.5rem;
-  font-size: 0.9375rem;
+/* On a line to themselves they share its width, so the buttons are as big as the phone allows. */
+@media (max-width: 45rem) {
+  .controls {
+    justify-content: space-between;
+  }
+
+  .stepper {
+    flex: 1 1 0;
+    max-width: 14rem;
+    min-width: 0;
+  }
+
+  .buttons,
+  .buttons button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .value {
+    flex: none;
+    width: 2.75rem;
+  }
+}
+
+@media (max-width: 24rem) {
+  .controls {
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+
+  .stepper {
+    gap: var(--space-1);
+  }
+
+  .label {
+    font-size: 0.75rem;
+  }
 }

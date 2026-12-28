@@ -22,8 +22,8 @@ export function MemberAttacks({ member, state }: MemberAttacksProps): JSX.Elemen
         kind="trial"
         showPlate={false}
         pick={withTrial(member, trials)}
-        onChange={({ attacks }) => {
-          tryAttacks(member, sameAttacks(attacks, member.attacks) ? null : attacks);
+        onChange={(next) => {
+          tryAttacks(member, sameAttacks(next, member) ? null : next.attacks);
         }}
       />
       <div class={styles.actions}>

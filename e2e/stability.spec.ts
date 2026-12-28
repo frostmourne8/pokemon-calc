@@ -31,6 +31,20 @@ async function buildTeam(page: Page, members: readonly (readonly string[])[]): P
   }
 }
 
+/** Takes the cutoffs from one end to the other, expecting nothing to move, and back to the defaults. */
+async function stepCutoffs(page: Page): Promise<void> {
+  for (const [name, presses] of [
+    ['Lower good above', 6],
+    ['Raise good above', 6],
+    ['Lower bad below', 1],
+    ['Raise bad below', 1],
+  ] as const) {
+    for (let press = 1; press <= presses; press += 1) {
+      await expectNothingMoves(page, `${name}, ${press}`, () => page.getByRole('button', { name }).click());
+    }
+  }
+}
+
 const WIDE_ATTACKS = ['Electric', 'Fighting', 'Psychic', 'Ground'];
 const TEAM = [['Fire', 'Flying'], ['Water', 'Ground'], ['Electric', 'Steel'], ['Fighting']];
 
@@ -41,10 +55,8 @@ test('choosing types, attacks, cutoffs and squares moves nothing on the Pokémon
     await clickAll(page, page, 'Types', ['Dragon', 'Fairy']);
     await clickAll(page, page, attacks, WIDE_ATTACKS);
     await clickAll(page, page, 'Types', ['Fairy', 'Rock', 'Dragon', 'Ghost']);
-    for (const text of ['', '1', '0.2', 'x', '3']) {
-      await expectNothingMoves(page, `cutoff "${text}"`, () => page.getByLabel('Good above').fill(text));
-    }
-    for (const square of ['0-0', '6-14', '2-8', '13-0']) {
+    await stepCutoffs(page);
+    for (const square of ['0-0', '6-14', '2-8', '17-0']) {
       await expectNothingMoves(page, `square ${square}`, () =>
         page.locator(`[data-square="${square}"]`).click(),
       );
@@ -67,7 +79,7 @@ test('setting up a battle moves nothing', async ({ page }) => {
       name === 'Fire/Flying' ? ranking : undefined,
     );
   }
-  await clickAll(page, page, 'Try attacks', WIDE_ATTACKS, ranking);
+  await clickAll(page, page, 'Try attacks', ['Fighting', 'Psychic', 'Ground', 'Dragon'], ranking);
   // Rows also lose their note about trying other attacks.
   await expectNothingMoves(
     page,
@@ -81,15 +93,13 @@ test('editing and highlighting move nothing on the Team tab', async ({ page }) =
   await buildTeam(page, TEAM);
   const picker = page.getByRole('group', { name: 'Pokémon 4', exact: true });
   await clickAll(page, picker, 'Types', ['Psychic', 'Psychic']);
-  await clickAll(page, picker, 'Attacks', WIDE_ATTACKS);
+  await clickAll(page, picker, 'Attacks', ['Electric', 'Psychic', 'Ground', 'Dragon']);
   for (const number of [1, 2]) {
     await expectNothingMoves(page, `highlight ${number}`, () =>
       page.getByRole('button', { name: `Highlight Pokémon ${number}` }).click(),
     );
   }
-  for (const text of ['', '0.2', '3']) {
-    await expectNothingMoves(page, `cutoff "${text}"`, () => page.getByLabel('Good above').fill(text));
-  }
+  await stepCutoffs(page);
   for (const square of ['0-0', '16-16', '4-6']) {
     await expectNothingMoves(page, `square ${square}`, () =>
       page.locator(`[data-square="${square}"]`).click(),
@@ -109,6 +119,25 @@ test('editing and highlighting move nothing on the Team tab', async ({ page }) =
   await expect(page.getByText('Imported 1 Pokémon')).toBeVisible();
   await page.getByRole('button', { name: 'Edit Pokémon 1' }).click();
   await clickAll(page, page, 'Types', ['Water']);
+});
+
+test('pointing at suggestions changes the counts and moves nothing', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'Touch screens have no pointer to hover with');
+  await buildTeam(page, TEAM);
+  const add = page.getByRole('list', { name: 'Suggested teammates' }).getByRole('button', { name: /^Add / });
+  const preview = page.getByRole('list', { name: 'Team members' }).getByText('→');
+  await add.first().scrollIntoViewIfNeeded();
+  const filling = page.getByRole('grid').getByText('+', { exact: true });
+  let previews = 0;
+  for (let index = 0; index < 5; index += 1) {
+    await expectNothingMoves(page, `suggestion ${index}`, () => add.nth(index).hover());
+    previews += await preview.count();
+    await expect(filling).not.toHaveCount(0);
+  }
+  expect(previews).toBeGreaterThan(0);
+  await page.mouse.move(0, 0);
+  await expect(preview).toHaveCount(0);
+  await expect(filling).toHaveCount(0);
 });
 
 test('changing tab leaves the tab names where they are', async ({ page }) => {

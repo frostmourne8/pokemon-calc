@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { mainGameOf } from '../../shared/games';
 import { parsePokemon as P } from '../../shared/pokemon';
-import { resetPicks } from '../state/picks';
+import { chosenGame, includeDlc, resetPicks } from '../state/picks';
 import { MatchupGrid } from './MatchupGrid';
 
-beforeEach(resetPicks);
+beforeEach(() => {
+  resetPicks();
+  // The longer lists have more to go wrong.
+  includeDlc.value = true;
+});
 afterEach(cleanup);
 
 const square = (name: string): HTMLElement => {
@@ -16,7 +21,7 @@ const square = (name: string): HTMLElement => {
 
 it('grades every square, with a different look for each grade', () => {
   render(<MatchupGrid pokemon={P('Fir')} />);
-  expect(screen.getAllByRole('button')).toHaveLength(324);
+  expect(screen.getAllByRole('button')).toHaveLength(284);
   const looks = [
     'Grass/Bug: very good',
     'Grass: good',
@@ -41,6 +46,23 @@ it('marks strong and weak choices against an opponent with their own emojis', ()
   expect(square('Fire/Bug: very good').textContent).toBe('💪');
   expect(square('Water/Ground: very bad').textContent).toBe('🥀');
   expect(square('Fire: good').textContent).toBe('');
+});
+
+it.each([false, true])('leaves combinations that no Pokémon has blank (opponent: %s)', (opponent) => {
+  render(<MatchupGrid pokemon={P('Fir')} opponent={opponent} />);
+  expect(screen.queryByRole('button', { name: /^Normal\/Ice:/ })).toBeNull();
+  // Only Bibarel's family, which is not in Scarlet/Violet.
+  expect(screen.queryByRole('button', { name: /^Normal\/Water:/ })).toBeNull();
+  cleanup();
+  chosenGame.value = mainGameOf(7);
+  render(<MatchupGrid pokemon={P('Fir')} opponent={opponent} />);
+  expect(screen.getAllByRole('button', { name: /^Normal\/Water:/ })).toHaveLength(2);
+});
+
+it('marks common combinations', () => {
+  render(<MatchupGrid pokemon={P('Fir')} />);
+  expect(square('Grass: good').getAttribute('aria-description')).toBe('Common');
+  expect(screen.getByText(/Common ones are outlined\./)).toBeTruthy();
 });
 
 it('has no key', () => {

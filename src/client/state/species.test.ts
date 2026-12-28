@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { mainGameOf, withDlc } from '../../shared/games';
 import { names } from '../../shared/test-support';
 import { findPokemon } from '../pokedex/pokedex';
 import type { Pick } from './picks';
@@ -6,19 +7,24 @@ import {
   currentPick,
   editMember,
   EMPTY_PICK,
-  generation,
+  chosenGame,
   pickPokemon,
   pickToOpponent,
   pickToPokemon,
+  includeDlc,
   resetPicks,
   toggleAttack,
   toggleType,
 } from './picks';
 
-beforeEach(resetPicks);
+beforeEach(() => {
+  resetPicks();
+  // The longer lists have more to go wrong.
+  includeDlc.value = true;
+});
 
 function real(id: number): Pick {
-  const entry = findPokemon(id, 9);
+  const entry = findPokemon(id, withDlc(mainGameOf(9)));
   if (!entry) throw new Error(`No Pokémon ${id}`);
   return pickPokemon(entry);
 }
@@ -42,19 +48,19 @@ describe('a real Pokémon', () => {
   });
 
   it('has the types and attacks of the chosen generation, without changing the pick', () => {
-    generation.value = 5;
+    chosenGame.value = mainGameOf(5);
     const pick = { ...real(CLEFAIRY), attacks: ['Fai', 'Ele'] as const };
     expect(currentPick(pick)).toMatchObject({
       pick: { type1: 'Nor', type2: null, attacks: ['Ele'] },
       problem: null,
     });
     expect(pick.attacks).toEqual(['Fai', 'Ele']);
-    generation.value = 1;
+    chosenGame.value = mainGameOf(1);
     expect(names(pickToPokemon(real(MAGIKARP))?.attacks)).toEqual([]);
   });
 
   it('is left out where it does not exist', () => {
-    generation.value = 3;
+    chosenGame.value = mainGameOf(3);
     expect(currentPick(real(GARCHOMP)).problem).toBe("Garchomp isn't in Gen 3");
     expect(pickToPokemon(real(GARCHOMP))).toBeNull();
     expect(pickToOpponent(real(GARCHOMP))).toBeNull();
@@ -67,7 +73,7 @@ describe('a real Pokémon', () => {
 
 describe('a custom entry', () => {
   it('is left out when the generation lacks one of its types', () => {
-    generation.value = 5;
+    chosenGame.value = mainGameOf(5);
     const pick: Pick = { type1: 'Fai', type2: 'Fir', attacks: ['Fai', 'Wat'] };
     expect(currentPick(pick)).toEqual({
       pick: { type1: 'Fir', type2: null, attacks: ['Wat'] },

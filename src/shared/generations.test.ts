@@ -3,7 +3,7 @@ import { battleSummary } from './battle';
 import { pairingGrades } from './grades';
 import { addedCoverage, bestAttacks, DEFAULT_CUTOFFS, defences } from './matchups';
 import { buildOpponent, buildPokemon } from './pokemon';
-import { pairingCoverage, teamSummary } from './team';
+import { pairingCoverage, pairingsIn, teamSummary } from './team';
 import { names } from './test-support';
 import type { Generation, Type } from './types';
 import { chartFor, effectiveness } from './types';
@@ -39,7 +39,7 @@ describe('type charts by generation', () => {
     const fire = buildPokemon(typeIn(1, 'Fir'), undefined, []);
     expect(defences(fire).flatMap(({ types }) => types)).toHaveLength(15);
     expect(pairingGrades(fire, DEFAULT_CUTOFFS)).toHaveLength(120);
-    expect(pairingCoverage([], DEFAULT_CUTOFFS, chartFor(5))).toHaveLength(153);
+    expect(pairingCoverage([], DEFAULT_CUTOFFS, pairingsIn(chartFor(5)))).toHaveLength(153);
     expect(teamSummary([], DEFAULT_CUTOFFS, chartFor(5)).uncovered).toHaveLength(17);
   });
 });

@@ -33,15 +33,87 @@
   overflow-wrap: anywhere;
 }
 
-.highlight[aria-pressed='true'] {
-  border-color: transparent;
-  background: var(--accent);
-  color: var(--surface);
+.memberHeader .clickable {
+  cursor: pointer;
 }
 
-/* Three buttons don't fit beside the name on a phone. */
+/* Two short lines, no taller than the buttons beside them. */
+.unique {
+  display: grid;
+  justify-items: end;
+  /* Room for a preview, so that nothing moves for it. */
+  min-width: 5rem;
+  line-height: 1.2;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.unique small {
+  font-size: 0.8125rem;
+}
+
+.unique strong {
+  color: var(--text);
+  font-size: 1.25rem;
+}
+
+.unique .preview strong {
+  color: var(--accent);
+}
+
+/* The type plate, as a button without a look of its own. */
+.plate {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: none;
+  text-align: inherit;
+}
+
+.plate:hover {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--control-line);
+}
+
+/* The colour that its squares have in the grid. */
+.plate[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 6px var(--accent);
+}
+
+.plate:focus-visible {
+  outline-color: var(--text);
+  outline-offset: 7px;
+}
+
+/* On a phone the name has its own line, and the count starts the next one. */
 @media (max-width: 30rem) {
   .memberHeader h2 {
     flex-basis: 100%;
+  }
+
+  .unique {
+    justify-items: start;
+    margin-right: auto;
+  }
+}
+
+/* Wide windows show the team in a column beside its grid, so more of it fits. */
+@media (min-width: 88rem) and (min-height: 40rem) {
+  .team,
+  .members {
+    gap: var(--space-4);
+  }
+
+  .member {
+    --plate-height: 2.75rem;
+    --plate-font: 1.25rem;
+    gap: var(--space-2);
   }
 }

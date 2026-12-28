@@ -18,16 +18,34 @@
 }
 
 .member {
-  display: grid;
-  justify-items: center;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   align-self: stretch;
-  width: 5.75rem;
-  padding: var(--space-1) 0;
-  border-color: transparent;
-  background: transparent;
+  min-width: 5.75rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: none;
   font-size: 0.8125rem;
   line-height: 1.2;
+}
+
+/* A name across the top makes it a card. */
+.named {
+  border-color: var(--line);
+}
+
+/* The name takes any spare height, so pictures line up even if one name takes two lines. */
+.named > :first-child {
+  flex: 1;
+}
+
+.box {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: var(--space-1) 0;
 }
 
 .member:hover:not(:disabled) {
@@ -35,7 +53,8 @@
 }
 
 .dimmed img,
-.dimmed .name {
+.dimmed .name,
+.dimmed > :not(.box) {
   opacity: 0.6;
 }
 
@@ -73,7 +92,11 @@
   }
 
   .member {
-    width: 4.625rem;
+    min-width: 4.625rem;
     font-size: 0.6875rem;
+  }
+
+  .named {
+    margin-inline: 1px;
   }
 }

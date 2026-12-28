@@ -82,7 +82,8 @@
   align-items: baseline;
 }
 
-@media (min-width: 56rem) {
+/* On wide windows the ranking is in a narrower column. */
+@media (min-width: 56rem) and (not ((min-width: 88rem) and (min-height: 40rem))) {
   .member {
     grid-template-columns: 1.5rem minmax(0, 3fr) minmax(0, 3fr) minmax(0, 6fr);
   }

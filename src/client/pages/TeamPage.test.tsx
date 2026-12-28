@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { Pick } from '../state/picks';
-import { EMPTY_PICK, resetPicks, team } from '../state/picks';
+import { EMPTY_PICK, includeDlc, resetPicks, team } from '../state/picks';
 import { teamFileText } from '../state/team-file';
 import { listed } from '../test-support';
 import { TeamPage } from './TeamPage';
@@ -10,7 +10,11 @@ import { TeamPage } from './TeamPage';
 const FIRE: Pick = { ...EMPTY_PICK, type1: 'Fir' };
 const WATER_GROUND: Pick = { ...EMPTY_PICK, type1: 'Wat', type2: 'Gro' };
 
-beforeEach(resetPicks);
+beforeEach(() => {
+  resetPicks();
+  // The longer lists have more to go wrong.
+  includeDlc.value = true;
+});
 afterEach(cleanup);
 
 const button = (name: string): HTMLElement => screen.getByRole('button', { name });
@@ -20,22 +24,19 @@ it('asks for a Pokémon when the team is empty', () => {
   expect(screen.getByText("Add a Pokémon to see your team's coverage")).toBeTruthy();
 });
 
-it('shows who covers each type and what is uncovered', () => {
+it('shows who covers each type and which common combinations nobody does', () => {
   team.value = [FIRE, WATER_GROUND];
   render(<TeamPage />);
   expect(button('Steel: covered by Fire, Water/Ground')).toBeTruthy();
-  expect(listed('Uncovered types')).toEqual([
-    'Normal',
-    'Water',
-    'Fighting',
-    'Ground',
-    'Flying',
-    'Psychic',
-    'Ghost',
-    'Dragon',
-    'Dark',
-    'Fairy',
-  ]);
+  // Exactly the outlined squares that aren't covered, once each.
+  const open = screen
+    .getAllByRole('button', { name: /: not covered$/ })
+    .filter((square) => square.getAttribute('aria-description') === 'Common')
+    .map((square) => square.getAttribute('aria-label')?.replace(': not covered', '').replace('/', ' '));
+  const commons = listed('Uncovered commons');
+  expect([...commons].sort()).toEqual([...new Set(open)].sort());
+  // Those with the most evolution lines come first.
+  expect(commons[0]).toBe('Water');
 });
 
 it('leaves out members without a type', () => {
@@ -81,13 +82,6 @@ it('removes the chosen member and keeps editing the same one', () => {
   expect(screen.getByRole('group', { name: 'Pokémon 1' })).toBeTruthy();
 });
 
-it('offers only the cutoff that affects coverage', () => {
-  team.value = [FIRE];
-  render(<TeamPage />);
-  expect(screen.getByLabelText('Good above')).toBeTruthy();
-  expect(screen.queryByLabelText('Bad below')).toBeNull();
-});
-
 it('labels the attacks of a member that is not being edited', () => {
   team.value = [FIRE];
   render(<TeamPage />);
@@ -126,6 +120,34 @@ it('highlights what the selected members cover, one or several', () => {
   expect(button('Electric: covered by Water/Ground')).toBeTruthy();
 });
 
+it('highlights from the types or the name, also while editing', () => {
+  team.value = [FIRE];
+  render(<TeamPage />);
+  expect(button('Highlight Pokémon 1').textContent).toBe('Fire');
+  fireEvent.click(screen.getByRole('heading', { name: 'Pokémon 1' }));
+  expect(isPressed('Highlight Pokémon 1')).toBe(true);
+  fireEvent.click(button('Edit Pokémon 1'));
+  fireEvent.click(button('Highlight Pokémon 1'));
+  expect(isPressed('Highlight Pokémon 1')).toBe(false);
+  expect(screen.getAllByTestId('type-callout')).toHaveLength(1);
+});
+
+it('shows how many squares only each member covers', () => {
+  const counts = (): readonly (string | null)[] =>
+    screen.queryAllByTitle(/^Squares that only .+ covers$/).map((element) => element.textContent);
+  const uniques = (): readonly number[] => counts().map((text) => parseInt(text ?? '', 10));
+  team.value = [EMPTY_PICK, FIRE];
+  render(<TeamPage />);
+  // Alone, everything it covers; nothing for the member without a type.
+  expect(counts()).toHaveLength(1);
+  expect(counts()[0]).toMatch(/^13 unique[1-9]\d* common$/);
+  cleanup();
+  team.value = [FIRE, WATER_GROUND, FIRE];
+  render(<TeamPage />);
+  expect([uniques()[0], uniques()[2]]).toEqual([0, 0]);
+  expect(uniques()[1]).toBeGreaterThan(0);
+});
+
 it('keeps the same members highlighted when another is removed', () => {
   team.value = [FIRE, WATER_GROUND];
   render(<TeamPage />);
@@ -134,13 +156,18 @@ it('keeps the same members highlighted when another is removed', () => {
   expect(isPressed('Highlight Pokémon 1')).toBe(true);
   fireEvent.click(button('Remove Pokémon 1'));
   fireEvent.click(button('Add Pokémon'));
+  fireEvent.click(
+    within(screen.getByRole('group', { name: 'Types' })).getByRole('button', { name: 'Fire' }),
+  );
   expect(isPressed('Highlight Pokémon 1')).toBe(false);
 });
 
 it('cannot highlight a member that has no type', () => {
   team.value = [EMPTY_PICK, FIRE];
   render(<TeamPage />);
-  expect(button('Highlight Pokémon 1').hasAttribute('disabled')).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Highlight Pokémon 1' })).toBeNull();
+  fireEvent.click(screen.getByRole('heading', { name: 'Pokémon 1' }));
+  expect(screen.queryByText(/^Highlighted:/)).toBeNull();
   fireEvent.click(button('Highlight Pokémon 2'));
   expect(button('Steel: covered by Fire, highlighted')).toBeTruthy();
 });

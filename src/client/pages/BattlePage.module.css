@@ -1,3 +1,4 @@
+.battle,
 .sides,
 .results {
   display: grid;
@@ -19,6 +20,11 @@
 /* Fits nearly every battle, so the ranking below stays put as you pick from it. */
 .details {
   min-height: 40rem;
+}
+
+/* The results are last here, and need the most room. */
+.battle {
+  --columns: minmax(0, 1fr) minmax(0, 1fr) 37.5rem;
 }
 
 .edge {
@@ -46,5 +52,12 @@
 
   .results {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+/* The results are in a narrower column here, so they wrap more. */
+@media (min-width: 88rem) and (min-height: 40rem) {
+  .details {
+    min-height: 27rem;
   }
 }

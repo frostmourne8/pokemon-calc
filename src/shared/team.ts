@@ -32,6 +32,11 @@ export function teamSummary(
   };
 }
 
+/** Names a type combination; the same whichever way round the types are given. */
+export function pairingKey(types: readonly Type[]): string {
+  return [...new Set(types.map((type) => type.name))].sort().join('/');
+}
+
 export interface PairingCoverage {
   /** An enemy of one or two types that attacks with those types. */
   readonly pairing: Pokemon;
@@ -57,12 +62,26 @@ export const AllPairings: readonly Pokemon[] = pairingsIn(MODERN_CHART);
 export function pairingCoverage(
   team: readonly Pokemon[],
   cutoffs: Cutoffs,
-  chart: TypeChart = MODERN_CHART,
+  pairings: readonly Pokemon[] = AllPairings,
 ): readonly PairingCoverage[] {
-  return pairingsIn(chart).map((pairing) => ({
+  return pairings.map((pairing) => ({
     pairing,
     memberIndexes: team.flatMap((pokemon, index) =>
       isGoodMatchup(pokemon, pairing, cutoffs) ? [index] : [],
     ),
   }));
+}
+
+/** For each member, how many of the enemies no other member covers. */
+export function uniqueCounts(
+  coverage: readonly PairingCoverage[],
+  teamSize: number,
+): readonly number[] {
+  return Array.from(
+    { length: teamSize },
+    (_, member) =>
+      coverage.filter(
+        ({ memberIndexes }) => memberIndexes.length === 1 && memberIndexes[0] === member,
+      ).length,
+  );
 }

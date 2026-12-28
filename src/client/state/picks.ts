@@ -1,13 +1,16 @@
 import type { ReadonlySignal, Signal } from '@preact/signals';
 import { batch, computed, signal } from '@preact/signals';
+import type { Game } from '../../shared/games';
+import { DEFAULT_GAME, gameWithoutIt, withDlc } from '../../shared/games';
 import type { Cutoffs } from '../../shared/matchups';
 import { DEFAULT_CUTOFFS } from '../../shared/matchups';
 import type { Pokemon } from '../../shared/pokemon';
-import { buildOpponent, buildPokemon, MAX_ATTACKS } from '../../shared/pokemon';
-import type { Generation, Type, TypeChart, TypeName } from '../../shared/types';
-import { chartFor, LATEST_GENERATION, toType } from '../../shared/types';
+import { buildOpponent, buildPokemon, MAX_ATTACKS, pokemonTypes } from '../../shared/pokemon';
+import { pairingKey } from '../../shared/team';
+import type { Type, TypeChart, TypeName } from '../../shared/types';
+import { chartFor, toType } from '../../shared/types';
 import type { DexEntry } from '../pokedex/pokedex';
-import { findPokemon, nameOfPokemon } from '../pokedex/pokedex';
+import { commonPairings, findPokemon, nameOfPokemon, pairingsFor } from '../pokedex/pokedex';
 
 /** What the user has chosen for one Pokémon; `type2` is only set when `type1` is. */
 export interface Pick {
@@ -16,7 +19,7 @@ export interface Pick {
   readonly attacks: readonly TypeName[];
   /**
    * The number of the real Pokémon this is; missing for a custom entry. Its types then come from the
-   * Pokédex, because they can differ between generations.
+   * Pokédex, because they can differ between games.
    */
   readonly species?: number;
 }
@@ -39,8 +42,20 @@ export const MAX_TEAM = 6;
 export const MAX_NAME_LENGTH = 30;
 
 /** The games the whole app is about. */
-export const generation: Signal<Generation> = signal<Generation>(LATEST_GENERATION);
-export const chart: ReadonlySignal<TypeChart> = computed(() => chartFor(generation.value));
+export const chosenGame: Signal<Game> = signal<Game>(DEFAULT_GAME);
+/** Counts only for games that have DLC. */
+export const includeDlc: Signal<boolean> = signal(false);
+export const game: ReadonlySignal<Game> = computed(() =>
+  includeDlc.value ? withDlc(chosenGame.value) : chosenGame.value,
+);
+export const chart: ReadonlySignal<TypeChart> = computed(() => chartFor(game.value.generation));
+/** The type combinations worth counting: those that a Pokémon in the game has. */
+export const pairings: ReadonlySignal<readonly Pokemon[]> = computed(() =>
+  pairingsFor(game.value),
+);
+export const common: ReadonlySignal<ReadonlySet<Pokemon>> = computed(() =>
+  commonPairings(game.value),
+);
 
 export const pokemonPick: Signal<Pick> = signal<Pick>(EMPTY_PICK);
 /** The opponent on the Pokémon tab; the Battle tab has its own. */
@@ -48,6 +63,22 @@ export const opponentPick: Signal<Pick> = signal<Pick>(EMPTY_PICK);
 /** Whether the Pokémon tab is about one of yours or an opponent. */
 export type PokemonView = 'own' | 'opponent';
 export const pokemonView: Signal<PokemonView> = signal<PokemonView>('own');
+/** Whether the Team tab suggests new Pokémon, or attacks for those on the team. */
+export type SuggestionView = 'teammates' | 'attacks';
+export const suggestionView: Signal<SuggestionView> = signal<SuggestionView>('teammates');
+/** Which gaps suggestions should fill first. */
+export type SuggestionGoal = 'total' | 'common';
+export const suggestionGoal: Signal<SuggestionGoal> = signal<SuggestionGoal>('total');
+/** Whether new Pokémon can use attacks besides a Pokémon's own types. */
+export const suggestExtras: Signal<boolean> = signal(true);
+/** The square chosen in the team's coverage grid, as a `pairingKey`. Not saved. */
+export const coverageSquare: Signal<string | null> = signal<string | null>(null);
+/** Someone being considered for the team, to show what adding them would change. Not saved. */
+export const previewedMember: Signal<TeamMember | null> = signal<TeamMember | null>(null);
+/** That square's type combination; undefined when none is chosen or the game doesn't have it. */
+export const coveragePairing: ReadonlySignal<Pokemon | undefined> = computed(() =>
+  pairings.value.find((pairing) => pairingKey(pokemonTypes(pairing)) === coverageSquare.value),
+);
 export const attackLookup: Signal<AttackLookup> = signal<AttackLookup>(EMPTY_LOOKUP);
 export const battleLeft: Signal<Pick> = signal<Pick>(EMPTY_PICK);
 /** A team position, the custom entry (`battleLeft`), or null while nothing has been chosen. */
@@ -74,31 +105,38 @@ export function pickPokemon({ id, types }: DexEntry): Pick {
   return { type1: types[0] ?? null, type2: types[1] ?? null, attacks: [], species: id };
 }
 
+function isOwnType({ type1, type2 }: Pick, name: TypeName): boolean {
+  return name === type1 || name === type2;
+}
+
+/** The chosen attacks that aren't its own types, which count without being chosen. */
+export function extraAttacks(pick: Pick): readonly TypeName[] {
+  return pick.attacks.filter((attack) => !isOwnType(pick, attack));
+}
+
+/** Adding an attack when there are four takes the place of an own type, if one is among them. */
 export function toggleAttack(pick: Pick, name: TypeName): Pick {
   if (pick.attacks.includes(name)) {
     return { ...pick, attacks: pick.attacks.filter((attack) => attack !== name) };
   }
-  if (pick.attacks.length >= MAX_ATTACKS) return pick;
-  return { ...pick, attacks: [...pick.attacks, name] };
-}
-
-/** Whether two lists hold the same attacks, in any order. */
-export function sameAttacks(a: readonly TypeName[], b: readonly TypeName[]): boolean {
-  return a.length === b.length && a.every((attack) => b.includes(attack));
+  if (pick.attacks.length < MAX_ATTACKS) return { ...pick, attacks: [...pick.attacks, name] };
+  const replaced = pick.attacks.findLast((attack) => isOwnType(pick, attack));
+  if (replaced === undefined) return pick;
+  return { ...pick, attacks: [...pick.attacks.filter((attack) => attack !== replaced), name] };
 }
 
 export interface CurrentPick {
-  /** The pick with the types and attacks it has in the chosen generation. */
+  /** The pick with the types and attacks it has in the chosen game. */
   readonly pick: Pick;
-  /** Why it can't be used in the chosen generation, if it can't. */
+  /** Why it can't be used in the chosen game, if it can't. */
   readonly problem: string | null;
 }
 
-/** A pick as it is in the chosen generation. The saved pick stays as it was. */
+/** A pick as it is in the chosen game. The saved pick stays as it was. */
 export function currentPick(pick: Pick): CurrentPick {
   const { species } = pick;
   const { find } = chart.value;
-  const entry = species === undefined ? undefined : findPokemon(species, generation.value);
+  const entry = species === undefined ? undefined : findPokemon(species, game.value);
   if (entry) {
     const attacks = pick.attacks.filter((attack) => entry.learnable.includes(attack));
     return { pick: { ...pickPokemon(entry), attacks }, problem: null };
@@ -110,7 +148,7 @@ export function currentPick(pick: Pick): CurrentPick {
     chosen.filter((type) => !find(type)).map((type) => toType(type).label)[0];
   return {
     pick: { ...pick, type1, type2, attacks: pick.attacks.filter((attack) => find(attack)) },
-    problem: missing === undefined ? null : `${missing} isn't in Gen ${generation.value}`,
+    problem: missing === undefined ? null : `${missing} isn't in ${gameWithoutIt(game.value)}`,
   };
 }
 
@@ -118,7 +156,7 @@ export function currentPick(pick: Pick): CurrentPick {
 export function attackChoices(pick: Pick): readonly Type[] {
   const { types } = chart.value;
   if (pick.species === undefined) return types;
-  const learnable = findPokemon(pick.species, generation.value)?.learnable;
+  const learnable = findPokemon(pick.species, game.value)?.learnable;
   return learnable ? types.filter(({ name }) => learnable.includes(name)) : types;
 }
 
@@ -136,7 +174,7 @@ function build(saved: Pick, builder: typeof buildPokemon): Pokemon | null {
   );
 }
 
-/** What the pick is in the chosen generation; null when it has no type or isn't in those games. */
+/** What the pick is in the chosen game; null when it has no type or isn't in it. */
 export function pickToPokemon(pick: Pick): Pokemon | null {
   return build(pick, buildPokemon);
 }
@@ -144,6 +182,14 @@ export function pickToPokemon(pick: Pick): Pokemon | null {
 /** Like `pickToPokemon`, but the chosen attacks are added to its own types. */
 export function pickToOpponent(pick: Pick): Pokemon | null {
   return build(pick, buildOpponent);
+}
+
+/** Whether the same attacks count for both, in any order, however they were chosen. */
+export function sameAttacks(a: Pick, b: Pick): boolean {
+  const [used, others] = [a, b].map((pick) =>
+    (pickToPokemon(pick)?.attacks.map(({ name }) => name) ?? pick.attacks).toSorted().join(),
+  );
+  return used === others;
 }
 
 /** The name the user gave, or null when it is missing or blank. */
@@ -163,20 +209,16 @@ export function isValidCutoff(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
-/** Applies a typed-in cutoff; returns false and changes nothing when it isn't usable. */
-export function setCutoff(which: keyof Cutoffs, text: string): boolean {
-  const value = text.trim() === '' ? null : Number(text);
-  if (!isValidCutoff(value)) return false;
+const CUTOFF_STEP = 0.5;
+/** 6× dealt for 0.375× taken: no matchup goes beyond it, except where the enemy can't hurt you. */
+export const MAX_CUTOFF = 16;
+
+/** Moves a cutoff to the next half. Saves from when any number could be typed may be between two. */
+export function stepCutoff(which: keyof Cutoffs, direction: 'up' | 'down'): void {
+  const steps = cutoffs.value[which] / CUTOFF_STEP;
+  const next = direction === 'up' ? Math.floor(steps) + 1 : Math.ceil(steps) - 1;
+  const value = Math.min(Math.max(next * CUTOFF_STEP, 0), MAX_CUTOFF);
   cutoffs.value = { ...cutoffs.value, [which]: value };
-  return true;
-}
-
-export function resetCutoffs(): void {
-  cutoffs.value = DEFAULT_CUTOFFS;
-}
-
-export function resetUpperCutoff(): void {
-  cutoffs.value = { ...cutoffs.value, upper: DEFAULT_CUTOFFS.upper };
 }
 
 export function addTeamMember(): void {
@@ -234,12 +276,18 @@ export function resetPicks(): void {
     pokemonMember.value = 'custom';
     opponentPick.value = EMPTY_PICK;
     pokemonView.value = 'own';
+    suggestionView.value = 'teammates';
+    suggestionGoal.value = 'total';
+    suggestExtras.value = true;
+    coverageSquare.value = null;
+    previewedMember.value = null;
     attackLookup.value = EMPTY_LOOKUP;
     battleLeft.value = EMPTY_PICK;
     battleMember.value = null;
     battleRight.value = EMPTY_PICK;
     team.value = [];
-    generation.value = LATEST_GENERATION;
-    resetCutoffs();
+    chosenGame.value = DEFAULT_GAME;
+    includeDlc.value = false;
+    cutoffs.value = DEFAULT_CUTOFFS;
   });
 }

@@ -10,24 +10,27 @@ interface TypePlateProps {
   readonly emptyText?: string;
 }
 
-/** The chosen types as one plate, split on the diagonal when there are two, or why there are none. */
+/**
+ * The chosen types as one plate, split on the diagonal when there are two, or why there are none.
+ * Only spans, so that it can go in a button.
+ */
 export function TypePlate({ pick, emptyText = 'No type yet' }: TypePlateProps): JSX.Element {
   const { pick: current, problem } = currentPick(pick);
   const chosen = problem === null ? [current.type1, current.type2].filter((name) => name !== null) : [];
   if (chosen.length === 0) {
     return (
-      <p class={`${styles.plate} ${styles.empty}`} data-testid="type-callout">
+      <span class={`${styles.plate} ${styles.empty}`} data-testid="type-callout">
         {problem ?? emptyText}
-      </p>
+      </span>
     );
   }
   return (
-    <p class={styles.plate} data-testid="type-callout">
+    <span class={styles.plate} data-testid="type-callout">
       {chosen.map((name) => (
         <span key={name} class={styles.half} style={typeStyle(name)}>
           {toType(name).label}
         </span>
       ))}
-    </p>
+    </span>
   );
 }

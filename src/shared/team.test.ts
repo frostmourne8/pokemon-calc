@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { Cutoffs } from './matchups';
 import { DEFAULT_CUTOFFS } from './matchups';
 import { parsePokemon as P, pokemonTypes } from './pokemon';
-import { AllPairings, pairingCoverage, teamSummary } from './team';
+import { AllPairings, pairingCoverage, teamSummary, uniqueCounts } from './team';
 import { names as n } from './test-support';
 
 it('shows who covers each type and what nobody covers', () => {
@@ -60,4 +60,17 @@ it('agrees with the single-type summary at every cutoff tried', () => {
       teamSummary(team, cutoffs).coverage.map((c) => c.memberIndexes),
     );
   }
+});
+
+it('counts what only one member covers, which is what the team would lose without it', () => {
+  const team = ['Fir', 'Wat/Gro', 'Gra/Poi'].map(P);
+  const covered = (members: typeof team): number =>
+    pairingCoverage(members, DEFAULT_CUTOFFS).filter((c) => c.memberIndexes.length > 0).length;
+  const counts = uniqueCounts(pairingCoverage(team, DEFAULT_CUTOFFS), team.length);
+  expect(counts).toEqual(
+    team.map((_, index) => covered(team) - covered(team.filter((__, i) => i !== index))),
+  );
+  expect(Math.min(...counts)).toBeGreaterThan(0);
+  // Two of the same add nothing to each other.
+  expect(uniqueCounts(pairingCoverage([P('Fir'), P('Fir')], DEFAULT_CUTOFFS), 2)).toEqual([0, 0]);
 });

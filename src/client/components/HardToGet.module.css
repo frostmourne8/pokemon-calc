@@ -1,0 +1,15 @@
+.icon {
+  display: block;
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.marks {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: grid;
+  gap: 0.125rem;
+  color: var(--muted);
+}

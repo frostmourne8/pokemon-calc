@@ -1,0 +1,234 @@
+.suggestions,
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+/* Small enough for both names to fit on one line on a phone. */
+@media (max-width: 30rem) {
+  .tabs {
+    gap: var(--space-3);
+  }
+
+  .tab {
+    font-size: 0.875rem;
+  }
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+
+.checkbox {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--tap);
+}
+
+.checkbox input {
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+
+.part {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.attackLine {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.offers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.offers li {
+  display: flex;
+}
+
+.offer {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: var(--space-2);
+  border-color: var(--line);
+  line-height: 1.2;
+}
+
+.offer:hover {
+  border-color: var(--control-line);
+}
+
+.offer small {
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+
+.offerTypes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: center;
+}
+
+.offerCounts {
+  margin-top: var(--space-1);
+  font-weight: 800;
+  text-align: center;
+}
+
+.main {
+  white-space: nowrap;
+}
+
+.main small {
+  font-size: 0.75rem;
+}
+
+.other {
+  display: block;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+/* Keeps its line while empty, so the list stays put. */
+.status {
+  min-height: 1.5rem;
+  color: var(--muted);
+}
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 2.75rem;
+  margin-top: var(--space-2);
+}
+
+.details {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.detail {
+  display: grid;
+  /* As wide as the longest label, so the values line up. */
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  font-size: 0.8125rem;
+}
+
+.label,
+.value {
+  min-height: 1.5rem;
+  line-height: 1.5rem;
+}
+
+.label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+.detail ul {
+  display: contents;
+}
+
+.loser {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding-right: var(--space-2);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.loser img {
+  display: block;
+  margin-left: var(--space-1);
+}
+
+/* A custom member has no picture. */
+.loser [data-testid='name-pill'] {
+  padding-block: 0.125rem;
+  font-size: 0.75rem;
+}
+
+/* Smaller than what the Pokémon is and learns, which matters more. */
+.detail .pair {
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+}
+
+.detail .extra > span {
+  padding: 0 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.detail .pair > span {
+  padding: 0 0.375rem;
+  border-radius: 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.detail button {
+  min-height: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 700;
+}

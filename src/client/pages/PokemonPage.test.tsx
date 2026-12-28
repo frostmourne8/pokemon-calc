@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { TeamMember } from '../state/picks';
-import { battleMember, opponentPick, pokemonPick, resetPicks, team } from '../state/picks';
+import { battleMember, cutoffs, opponentPick, pokemonPick, resetPicks, team } from '../state/picks';
 import { listed } from '../test-support';
 import { PokemonPage } from './PokemonPage';
+
+/** The controls are in the header, outside the page. */
+function setCutoffs(upper: number, lower: number): void {
+  void act(() => {
+    cutoffs.value = { upper, lower };
+  });
+}
 
 beforeEach(resetPicks);
 afterEach(cleanup);
@@ -53,10 +60,10 @@ it('grades the grid with the same cutoffs as the lists, as they change', () => {
   const grid = within(screen.getByRole('region', { name: 'Coverage' }));
   expect(listed('Good against')).toContain('Grass');
   expect(grid.getByRole('button', { name: 'Grass: good' })).toBeTruthy();
-  fireEvent.input(screen.getByLabelText('Good above'), { target: { value: '4' } });
+  setCutoffs(4, 0.5);
   expect(screen.queryByRole('list', { name: 'Good against' })?.textContent ?? '').not.toContain('Grass');
   expect(grid.getByRole('button', { name: 'Grass: neutral' })).toBeTruthy();
-  fireEvent.input(screen.getByLabelText('Bad below'), { target: { value: '0.1' } });
+  setCutoffs(4, 0);
   expect(grid.getByRole('button', { name: 'Water: neutral' })).toBeTruthy();
 });
 
@@ -87,7 +94,7 @@ describe('the opponent view', () => {
     const extras = screen.getByRole('group', { name: 'Extra attacks' });
     fireEvent.click(within(extras).getByRole('button', { name: 'Rock' }));
     expect(within(grid()).getByRole('button', { name: 'Fire: neutral' })).toBeTruthy();
-    fireEvent.input(screen.getByLabelText('Good above'), { target: { value: '1' } });
+    setCutoffs(1, 0.5);
     expect(within(grid()).getByRole('button', { name: 'Fire: good' })).toBeTruthy();
     expect(listed('Good choices')).toContain('Fire');
   });
@@ -172,7 +179,7 @@ describe('team members in the opponent view', () => {
     // Steel with a Fire attack: 2 dealt, 0.75 taken.
     show([{ type1: 'Ste', type2: null, attacks: ['Fir'], name: 'Forge' }]);
     expect(screen.getByText('No one on your team is a good matchup at these cutoffs.')).toBeTruthy();
-    fireEvent.input(screen.getByLabelText('Good above'), { target: { value: '2' } });
+    setCutoffs(2, 0.5);
     expect(good()[0]).toContain('Forge');
   });
 

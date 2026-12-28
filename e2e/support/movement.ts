@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 
 /** Lists of results, which change with what is being worked out. */
 const RESULT_LISTS =
-  'section:has([aria-label="Pokémon with these types"]), section:has([aria-label="Suggested teammates"])';
+  'section:has([aria-label="Pokémon with these types"]), section[aria-label="Suggestions"], [aria-label="Uncovered commons"]';
 
 /** What people aim at or read by position. Grid squares are covered by the box around the grid. */
 const WATCHED = 'button:not([data-square]), a, input[type="text"], h1, [data-testid="type-callout"], div:has(> table)';
@@ -30,6 +30,15 @@ export async function expectNothingMoves(
   }): readonly string[] => {
     const watched: Watched = window;
     const places = new Map<Element, { x: number; y: number; textY: number }>();
+    /** How far the page and any scrolling columns around it have been scrolled. */
+    const scrolled = (element: Element): { x: number; y: number } => {
+      let [x, y] = [window.scrollX, window.scrollY];
+      for (let box = element.parentElement; box && box !== document.documentElement; box = box.parentElement) {
+        x += box.scrollLeft;
+        y += box.scrollTop;
+      }
+      return { x, y };
+    };
     for (const element of document.querySelectorAll(args.selector)) {
       if (element.closest(args.ignored) || element.closest(args.results)) continue;
       const box = element.getBoundingClientRect();
@@ -38,10 +47,11 @@ export async function expectNothingMoves(
       const range = document.createRange();
       range.selectNodeContents(element);
       const text = element.matches('button') ? range.getBoundingClientRect() : box;
+      const offset = scrolled(element);
       places.set(element, {
-        x: box.x + window.scrollX,
-        y: box.y + window.scrollY,
-        textY: text.y + window.scrollY,
+        x: box.x + offset.x,
+        y: box.y + offset.y,
+        textY: text.y + offset.y,
       });
     }
     const before = watched.watchedPlaces;

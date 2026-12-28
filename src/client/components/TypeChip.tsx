@@ -1,11 +1,22 @@
 import type { JSX } from 'preact';
 import type { Type } from '../../shared/types';
-import { typeStyle } from '../type-colors';
+import { TYPE_COLORS, typeStyle } from '../type-colors';
 import styles from './TypeChip.module.css';
 
-export function TypeChip({ type }: { readonly type: Type }): JSX.Element {
+interface TypeChipProps {
+  readonly type: Type;
+  /** Only an outline in the type's colour, for something added to what a Pokémon is. */
+  readonly outlined?: boolean;
+}
+
+export function TypeChip({ type, outlined = false }: TypeChipProps): JSX.Element {
   return (
-    <span class={styles.chip} style={typeStyle(type.name)}>
+    <span
+      class={outlined ? `${styles.chip} ${styles.outlined}` : styles.chip}
+      style={
+        outlined ? { borderColor: TYPE_COLORS[type.name].background } : typeStyle(type.name)
+      }
+    >
       {type.label}
     </span>
   );

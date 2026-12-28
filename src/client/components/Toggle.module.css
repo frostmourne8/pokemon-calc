@@ -1,0 +1,26 @@
+.toggle {
+  display: flex;
+}
+
+.toggle button {
+  border-radius: 0;
+}
+
+.toggle button:first-child {
+  border-radius: var(--radius-s) 0 0 var(--radius-s);
+}
+
+.toggle button:last-child {
+  border-left: 0;
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+}
+
+.toggle button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.toggle button:focus-visible {
+  z-index: 1;
+}

@@ -36,14 +36,14 @@ test('looks up a Pokémon and remembers it', async ({ page }, testInfo) => {
   await choice(page, 'Your Pokémon', 'Types', 'Fire').click();
   await choice(page, 'Your Pokémon', 'Types', 'Flying').click();
   await choice(page, 'Your Pokémon', 'Attacks', 'Electric').click();
-  await page.getByLabel('Good above').fill('2');
+  for (let press = 0; press < 2; press += 1) await page.getByRole('button', { name: 'Lower good above' }).click();
   await page.getByRole('combobox', { name: 'Attack type' }).selectOption('Fire');
   await expectNoSidewaysScroll(page);
   await captureScreen(page, testInfo, 'pokemon');
 
   await page.reload();
   await expect(choice(page, 'Your Pokémon', 'Types', 'Fire')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('Good above')).toHaveValue('2');
+  await expect(page.getByRole('status', { name: 'Good above' })).toHaveText('2×');
 });
 
 test('finds what to use against an opponent', async ({ page }, testInfo) => {
@@ -52,7 +52,7 @@ test('finds what to use against an opponent', async ({ page }, testInfo) => {
   await choice(page, 'Opponent', 'Types', 'Grass').click();
   await choice(page, 'Opponent', 'Types', 'Steel').click();
   await page.getByRole('button', { name: 'Fire: very good', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Very good');
+  await expect(page.getByRole('main').getByRole('status')).toContainText('Very good');
   await expectNoSidewaysScroll(page);
   await captureScreen(page, testInfo, 'pokemon-opponent');
   await page.reload();
@@ -183,7 +183,7 @@ test('builds a team', async ({ page }, testInfo) => {
   await captureScreen(page, testInfo, 'team');
 
   await page.getByRole('button', { name: 'Highlight Pokémon 2' }).click();
-  await expect(page.getByText('Highlighted Pokémon cover 17.')).toBeVisible();
+  await expect(page.getByText('Highlighted: 15 ')).toBeVisible();
   await expectNoSidewaysScroll(page);
   await captureScreen(page, testInfo, 'team-highlight');
 
@@ -237,9 +237,14 @@ test('shows overlaps in a full team', async ({ page }, testInfo) => {
     for (const type of types) await choice(page, `Pokémon ${index + 1}`, 'Types', type).click();
   }
   await page.getByRole('button', { name: 'Done with Pokémon 6' }).click();
-  await expect(page.getByText('Covers 103 of 171 type combinations.')).toBeVisible();
+  await expect(page.getByText('Covers 68 of 113 type combinations.')).toBeVisible();
   await expectNoSidewaysScroll(page);
   await captureScreen(page, testInfo, 'team-full');
+  await page.getByRole('tab', { name: 'Suggested attacks' }).click();
+  await expect(page.getByRole('list', { name: 'Suggested attacks' })).toBeVisible();
+  await captureScreen(page, testInfo, 'suggested-attacks-full');
+  for (let press = 0; press < 2; press += 1) await page.getByRole('button', { name: 'Lower good above' }).click();
+  await captureScreen(page, testInfo, 'suggested-attacks-many');
   await page.getByRole('button', { name: 'Highlight Pokémon 2' }).click();
   await captureScreen(page, testInfo, 'team-full-highlight');
 });
@@ -258,6 +263,9 @@ test('fits a very narrow screen', async ({ page }) => {
   await choice(page, 'Pokémon 1', 'Types', 'Fire').click();
   await page.goto('/');
   await choice(page, 'Your Pokémon', 'Types', 'Fire').click();
+  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('gen-4');
+  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('sword-shield');
+  await expect(page.getByLabel('Include DLC')).toBeVisible();
   for (const path of ['/', '/battle', '/team', '/chart']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -276,10 +284,10 @@ test('keeps a team built in one tab when another tab changes something', async (
   await expect(page.getByRole('heading', { name: 'Pokémon 1' })).toBeVisible();
 });
 
-test('finds real Pokémon, suggests teammates and follows the generation', async ({ page }, testInfo) => {
+test('finds real Pokémon, suggests teammates and follows the game', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.getByLabel('Search by name').fill('garch');
-  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(2);
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1);
   await captureScreen(page, testInfo, 'search');
   await page.getByRole('option', { name: /^Garchomp/ }).click();
   const matching = page.getByRole('region', { name: 'Pokémon with these types' });
@@ -295,11 +303,38 @@ test('finds real Pokémon, suggests teammates and follows the generation', async
   await expect(page.getByRole('list', { name: 'Team members' }).getByRole('heading')).toHaveCount(1);
   await suggestions.getByRole('button').last().scrollIntoViewIfNeeded();
   await captureScreen(page, testInfo, 'suggested-teammates');
+  await page.getByRole('button', { name: 'Common', exact: true }).click();
+  await expect(suggestions.getByText(/^\+\d+ unique$/).first()).toBeVisible();
+  await captureScreen(page, testInfo, 'suggested-teammates-common');
+  const shownFirst = await suggestions.getByRole('listitem').first().textContent();
+  const [square] = await page.getByRole('grid').getByRole('button', { name: /: not covered$/ }).all();
+  await square?.click();
+  const clear = page.getByRole('button', { name: 'Clear chosen square' });
+  await expect(clear).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await captureScreen(page, testInfo, 'suggested-teammates-square');
+  await clear.click();
+  await page.getByRole('list', { name: 'Uncovered commons' }).getByRole('button').nth(6).click();
+  await expect(clear).toBeVisible();
+  await captureScreen(page, testInfo, 'suggested-teammates-pill');
+  await clear.click();
+  const extras = page.getByLabel('Extra attacks', { exact: true });
+  await extras.uncheck();
+  await expectNoSidewaysScroll(page);
+  await captureScreen(page, testInfo, 'suggested-teammates-own-types');
+  await extras.check();
+  await page.getByRole('tab', { name: 'Suggested attacks' }).click();
+  await expectNoSidewaysScroll(page);
+  await captureScreen(page, testInfo, 'suggested-attacks');
+  await page.getByRole('tab', { name: 'Suggested teammates' }).click();
+  await expect(suggestions.getByRole('listitem').first()).toHaveText(shownFirst ?? '');
 
-  await page.getByLabel('Generation').selectOption('1');
+  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('brilliant-diamond');
+  await captureScreen(page, testInfo, 'suggested-teammates-other-game');
+  await page.getByRole('combobox', { name: 'Game', exact: true }).selectOption('gen-1');
   await page.getByRole('link', { name: 'Type chart' }).click();
   await expect(page.getByRole('columnheader')).toHaveCount(15);
   await page.reload();
-  await expect(page.getByLabel('Generation')).toHaveValue('1');
+  await expect(page.getByRole('combobox', { name: 'Game', exact: true })).toHaveValue('gen-1');
   await captureScreen(page, testInfo, 'chart-gen-1');
 });

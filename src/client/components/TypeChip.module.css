@@ -4,3 +4,9 @@
   border-radius: var(--radius-s);
   font-size: 0.9375rem;
 }
+
+/* The border takes its room from the padding, so both kinds are the same size. */
+.outlined {
+  padding: 0 calc(var(--space-3) - 0.125rem);
+  border: 0.125rem solid;
+}

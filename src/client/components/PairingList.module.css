@@ -1,0 +1,40 @@
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+}
+
+/* Taller than the pill, so that it is easy to tap. */
+.choice {
+  display: block;
+  min-height: 0;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+}
+
+/* Two types read as one pill. */
+.pair {
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+}
+
+.pair > * {
+  border-radius: 0;
+}
+
+.choice:hover .pair {
+  box-shadow: 0 0 0 2px var(--control-line);
+}
+
+/* The same outline as the chosen square in the grid. */
+.choice[aria-pressed='true'] .pair {
+  box-shadow:
+    0 0 0 1px var(--surface),
+    0 0 0 4px var(--text);
+}
+
+.none {
+  color: var(--muted);
+}

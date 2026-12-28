@@ -145,68 +145,70 @@ export function BattlePage(): JSX.Element {
   }, [rankingPicks]);
 
   return (
-    <>
+    <div class={ui.workspace}>
       <h1>Battle</h1>
-      <div class={styles.sides}>
-        <div class={styles.side}>
-          <h2>Opponent</h2>
-          <PokemonPicker
-            label="Opponent"
-            kind="opponent"
-            pick={battleRight.value}
-            onChange={(pick) => {
-              battleRight.value = pick;
-            }}
-          />
-        </div>
-        <div class={styles.side}>
-          <h2>Your Pokémon</h2>
-          <TypePlate
-            pick={pick}
-            emptyText={usingCustom() ? 'No type yet' : 'Choose a Pokémon below'}
-          />
-          <MemberChoice
-            label="Battle with"
-            chosen={battleMember.value}
-            onChoose={(choice) => {
-              battleMember.value = choice;
-            }}
-          />
-          {member && <MemberAttacks member={member} state={trialState} />}
-          {usingCustom() && (
+      <div class={`${styles.battle} ${ui.columns}`}>
+        <div class={`${styles.sides} ${ui.spread}`}>
+          <div class={`${styles.side} ${ui.column}`}>
+            <h2>Opponent</h2>
             <PokemonPicker
-              label="Your Pokémon"
-              showPlate={false}
-              pick={battleLeft.value}
-              onChange={(next) => {
-                battleLeft.value = next;
+              label="Opponent"
+              kind="opponent"
+              pick={battleRight.value}
+              onChange={(pick) => {
+                battleRight.value = pick;
               }}
             />
+          </div>
+          <div class={`${styles.side} ${ui.column}`}>
+            <h2>Your Pokémon</h2>
+            <TypePlate
+              pick={pick}
+              emptyText={usingCustom() ? 'No type yet' : 'Choose a Pokémon below'}
+            />
+            <MemberChoice
+              label="Battle with"
+              chosen={battleMember.value}
+              onChoose={(choice) => {
+                battleMember.value = choice;
+              }}
+            />
+            {member && <MemberAttacks member={member} state={trialState} />}
+            {usingCustom() && (
+              <PokemonPicker
+                label="Your Pokémon"
+                showPlate={false}
+                pick={battleLeft.value}
+                onChange={(next) => {
+                  battleLeft.value = next;
+                }}
+              />
+            )}
+          </div>
+        </div>
+        <div class={`${styles.panels} ${ui.column}`}>
+          {yours && opponent ? (
+            <div ref={detailsRef} class={`${ui.results} ${styles.details}`}>
+              <BattleResults left={yours} right={opponent} />
+            </div>
+          ) : (
+            <div class={ui.results}>
+              <Prompt>Choose both Pokémon to see how they match up</Prompt>
+            </div>
+          )}
+          {opponent && team.value.some(({ type1 }) => type1 !== null) && (
+            <div class={ui.results}>
+              <TeamRanking
+                opponent={opponent}
+                trials={trials}
+                onChoose={() => {
+                  setRankingPicks((count) => count + 1);
+                }}
+              />
+            </div>
           )}
         </div>
       </div>
-      <div class={styles.panels}>
-        {yours && opponent ? (
-          <div ref={detailsRef} class={`${ui.results} ${styles.details}`}>
-            <BattleResults left={yours} right={opponent} />
-          </div>
-        ) : (
-          <div class={ui.results}>
-            <Prompt>Choose both Pokémon to see how they match up</Prompt>
-          </div>
-        )}
-        {opponent && team.value.some(({ type1 }) => type1 !== null) && (
-          <div class={ui.results}>
-            <TeamRanking
-              opponent={opponent}
-              trials={trials}
-              onChoose={() => {
-                setRankingPicks((count) => count + 1);
-              }}
-            />
-          </div>
-        )}
-      </div>
-    </>
+    </div>
   );
 }

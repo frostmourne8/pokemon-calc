@@ -1,19 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_CUTOFFS } from '../../shared/matchups';
 import type { TypeName } from '../../shared/types';
 import type { Pick } from './picks';
 import {
   addTeamMember,
   battleMember,
-  cutoffs,
   EMPTY_PICK,
   pickToPokemon,
   pokemonMember,
   removeTeamMember,
   replaceTeam,
-  resetCutoffs,
   resetPicks,
-  setCutoff,
   team,
   toggleAttack,
   toggleType,
@@ -50,6 +46,15 @@ describe('toggleAttack', () => {
   it('removes a chosen attack', () => {
     expect(toggleAttack(four, 'Gra').attacks).toEqual(['Wat', 'Ele', 'Ice']);
   });
+
+  it('gives up an own type to make room, but never another extra', () => {
+    const full: Pick = { type1: 'Fir', type2: 'Gho', attacks: ['Fir', 'Gho', 'Gro', 'Psy'] };
+    const five = toggleAttack(full, 'Ice');
+    expect(five.attacks).toEqual(['Fir', 'Gro', 'Psy', 'Ice']);
+    const six = toggleAttack(five, 'Wat');
+    expect(six.attacks).toEqual(['Gro', 'Psy', 'Ice', 'Wat']);
+    expect(toggleAttack(six, 'Bug')).toBe(six);
+  });
 });
 
 describe('pickToPokemon', () => {
@@ -60,20 +65,6 @@ describe('pickToPokemon', () => {
   it('fills free attack slots with own types', () => {
     const pokemon = pickToPokemon({ type1: 'Poi', type2: 'Dra', attacks: ['Ele'] });
     expect(pokemon?.attacks.map((a) => a.name)).toEqual(['Ele', 'Poi', 'Dra']);
-  });
-});
-
-describe('cutoffs', () => {
-  it.each(['', '-1', 'abc'])('rejects %j and keeps the last value', (text) => {
-    expect(setCutoff('upper', '2')).toBe(true);
-    expect(setCutoff('upper', text)).toBe(false);
-    expect(cutoffs.value).toEqual({ ...DEFAULT_CUTOFFS, upper: 2 });
-  });
-
-  it('resets to the defaults', () => {
-    setCutoff('lower', '1');
-    resetCutoffs();
-    expect(cutoffs.value).toEqual(DEFAULT_CUTOFFS);
   });
 });
 

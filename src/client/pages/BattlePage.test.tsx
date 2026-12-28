@@ -202,6 +202,18 @@ describe('trying attacks on a team member', () => {
     expect(isDisabled('Reset attacks')).toBe(true);
   });
 
+  it('is no longer a trial once the same attacks count again', () => {
+    cleanup();
+    team.value = [{ ...EMPTY_PICK, type1: 'Fir', type2: 'Gho', attacks: ['Fir', 'Gho', 'Gro', 'Psy'] }];
+    render(<BattlePage />);
+    fireEvent.click(option('Fire/Ghost'));
+    tryAttack('Ice');
+    expect(isDisabled('Save to team')).toBe(false);
+    tryAttack('Ice');
+    // Ghost made room for Ice, and fills its slot again.
+    expect(isDisabled('Save to team')).toBe(true);
+  });
+
   it('can be saved to the team, changing only that member', () => {
     expect(isDisabled('Save to team')).toBe(true);
     fireEvent.click(option('Blaze'));

@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { mainGameOf } from '../../shared/games';
 import { parsePokemon as P } from '../../shared/pokemon';
-import { resetPicks, setCutoff } from '../state/picks';
+import { chosenGame, cutoffs, includeDlc, resetPicks } from '../state/picks';
 import type { GridMember } from './CoverageGrid';
 import { CoverageGrid } from './CoverageGrid';
 
-beforeEach(resetPicks);
+beforeEach(() => {
+  resetPicks();
+  // The longer lists have more to go wrong.
+  includeDlc.value = true;
+});
 afterEach(cleanup);
 
 const FIRE: GridMember = { label: '1. Fire', pokemon: P('Fir'), highlighted: false };
@@ -21,19 +26,57 @@ const squares = (name: string | RegExp): readonly HTMLElement[] =>
 
 it('shows each pair twice and each single type once', () => {
   render(<CoverageGrid members={[FIRE]} />);
-  expect(screen.getAllByRole('button')).toHaveLength(324);
+  expect(screen.getAllByRole('button')).toHaveLength(284);
   expect(squares('Grass/Bug: covered by 1. Fire')).toHaveLength(2);
   expect(squares('Grass: covered by 1. Fire')).toHaveLength(1);
   expect(squares('Fire/Water: not covered')).toHaveLength(2);
 });
 
+it('leaves combinations that no Pokémon has blank, and does not count them', () => {
+  render(<CoverageGrid members={[FIRE]} />);
+  // No Pokémon has ever been Normal/Ice.
+  expect(screen.queryByRole('button', { name: /^Normal\/Ice:/ })).toBeNull();
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(rows.map((row) => row.querySelectorAll('td').length)).toEqual(rows.map(() => 18));
+  cleanup();
+  chosenGame.value = mainGameOf(1);
+  render(<CoverageGrid members={[FIRE]} />);
+  expect(screen.getByText(/^Covers \d+ of 33 type combinations\.$/)).toBeTruthy();
+});
+
+it('skips blanks with the arrow keys, and still has a tab stop when the first square is blank', () => {
+  render(<CoverageGrid members={[FIRE]} />);
+  const press = (key: string): string | null | undefined => {
+    if (document.activeElement) fireEvent.keyDown(document.activeElement, { key });
+    return document.activeElement?.getAttribute('aria-label');
+  };
+  squares(/^Normal\/Grass:/)[0]?.focus();
+  // Normal/Ice is next, and blank.
+  expect(press('ArrowRight')).toMatch(/^Normal\/Fighting:/);
+  expect(press('ArrowLeft')).toMatch(/^Normal\/Grass:/);
+  squares(/^Ice:/)[0]?.focus();
+  // Normal/Ice and Fire/Ice are blank.
+  expect(press('Home')).toMatch(/^Water\/Ice:/);
+  cleanup();
+  // Gen 1 has no Pokémon with Ice alone, where the tab stop is left.
+  render(<CoverageGrid members={[FIRE]} />);
+  squares(/^Ice:/)[0]?.focus();
+  const [ice] = squares(/^Ice:/);
+  if (ice) fireEvent.click(ice);
+  void act(() => {
+    chosenGame.value = mainGameOf(1);
+  });
+  expect(screen.queryByRole('button', { name: /^Ice:/ })).toBeNull();
+  expect(screen.getAllByRole('button').filter((square) => square.tabIndex === 0)).toHaveLength(1);
+});
+
 it('counts each combination once and follows the cutoff', () => {
   render(<CoverageGrid members={[FIRE]} />);
-  expect(screen.getByText('Covers 14 of 171 type combinations.')).toBeTruthy();
-  setCutoff('upper', '1');
+  expect(screen.getByText('Covers 13 of 151 type combinations.')).toBeTruthy();
+  cutoffs.value = { upper: 1, lower: 0.5 };
   cleanup();
   render(<CoverageGrid members={[FIRE]} />);
-  expect(screen.getByText('Covers 51 of 171 type combinations.')).toBeTruthy();
+  expect(screen.getByText('Covers 44 of 151 type combinations.')).toBeTruthy();
 });
 
 it('fills in as members are added', () => {
@@ -48,7 +91,7 @@ it('marks what the highlighted members cover', () => {
   render(<CoverageGrid members={[FIRE, { ...WATER_GROUND, highlighted: true }]} />);
   expect(squares('Electric: covered by 2. Water/Ground, highlighted')).toHaveLength(1);
   expect(squares('Grass: covered by 1. Fire')).toHaveLength(1);
-  expect(screen.getByText('Highlighted Pokémon cover 17.')).toBeTruthy();
+  expect(screen.getByText(/^Highlighted: 17 /)).toBeTruthy();
 });
 
 it('says who covers the chosen square', () => {
@@ -58,6 +101,16 @@ it('says who covers the chosen square', () => {
   const details = screen.getByRole('status');
   expect(within(details).getByText('Steel')).toBeTruthy();
   expect(within(details).getByText('Covered by 1. Fire, 2. Water/Ground')).toBeTruthy();
+});
+
+it('lets go of the chosen square when it is chosen again', () => {
+  render(<CoverageGrid members={[FIRE]} />);
+  const [square] = squares(/^Steel:/);
+  if (square) fireEvent.click(square);
+  expect(square?.getAttribute('aria-pressed')).toBe('true');
+  if (square) fireEvent.click(square);
+  expect(square?.getAttribute('aria-pressed')).toBe('false');
+  expect(screen.getByRole('status').textContent).toBe('Choose a square to see who covers it.');
 });
 
 it('is one tab stop, moved with the arrow keys', () => {
@@ -72,11 +125,11 @@ it('is one tab stop, moved with the arrow keys', () => {
   if (document.activeElement) fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' });
   expect(document.activeElement?.getAttribute('aria-label')).toBe('Fire: not covered');
   if (document.activeElement) fireEvent.keyDown(document.activeElement, { key: 'End' });
-  expect(document.activeElement?.getAttribute('aria-label')).toBe('Fire/Fairy: not covered');
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Fire/Steel: not covered');
   expect(tabStops()).toEqual([document.activeElement]);
-  // Stops at the edge.
+  // Stops at the last square; Fire/Fairy is blank.
   if (document.activeElement) fireEvent.keyDown(document.activeElement, { key: 'ArrowRight' });
-  expect(document.activeElement?.getAttribute('aria-label')).toBe('Fire/Fairy: not covered');
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Fire/Steel: not covered');
 });
 
 it('numbers only the squares that more than one member covers', () => {
@@ -90,6 +143,24 @@ it('counts every member on a highlighted square, not just the highlighted ones',
   render(<CoverageGrid members={[FIRE, { ...WATER_GROUND, highlighted: true }]} />);
   const [steel] = squares('Steel: covered by 1. Fire, 2. Water/Ground, highlighted');
   expect(steel?.textContent).toBe('2');
+});
+
+it('tells common combinations from rare ones', () => {
+  render(<CoverageGrid members={[FIRE, { ...WATER_GROUND, highlighted: true }]} />);
+  const total = /^(\d+) of 55 common \(outlined\), (\d+) of 96 rare\.$/.exec(
+    screen.getByText(/common \(outlined\)/).textContent,
+  );
+  expect(Number(total?.[1]) + Number(total?.[2])).toBe(29);
+  expect(screen.getByText(/^Highlighted: 17 \(\d+ common\)\.$/)).toBeTruthy();
+  const [grass] = squares(/^Grass:/);
+  const [grassBug] = squares(/^Grass\/Fire:|^Fire\/Grass:/);
+  // Both are uncovered or covered alike by class; only the common one is outlined and described.
+  expect(grass?.getAttribute('aria-description')).toBe('Common');
+  expect(grassBug?.getAttribute('aria-description')).toBeNull();
+  if (grass) fireEvent.click(grass);
+  expect(screen.getByRole('status').textContent).toContain('Common: 20 evolution lines');
+  if (grassBug) fireEvent.click(grassBug);
+  expect(screen.getByRole('status').textContent).toMatch(/Rare: [12] evolution lines?$/);
 });
 
 it('has no key', () => {

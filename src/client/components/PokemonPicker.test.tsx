@@ -62,6 +62,39 @@ it('lists the attacks used, including own types filled in', () => {
   ]);
 });
 
+it.each([
+  ['own', 'Attacks'],
+  ['opponent', 'Extra attacks'],
+  ['trial', 'Try attacks'],
+] as const)('does not offer own types as attacks (%s)', (kind, legend) => {
+  const initial: Pick = { type1: 'Fir', type2: 'Gho', attacks: ['Fir', 'Gho', 'Gro', 'Psy'] };
+  render(<Harness initial={initial} kind={kind} />);
+  const group = within(screen.getByRole('group', { name: legend }));
+  expect(group.getAllByRole('button')).toHaveLength(16);
+  expect(group.queryByRole('button', { name: 'Fire' })).toBeNull();
+  expect(group.queryByRole('button', { name: 'Ghost' })).toBeNull();
+  // Own types among the four leave room for more extras.
+  fireEvent.click(group.getByRole('button', { name: 'Ice' }));
+  fireEvent.click(group.getByRole('button', { name: 'Water' }));
+  expect(group.getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual([
+    'Water',
+    'Ice',
+    'Ground',
+    'Psychic',
+  ]);
+  expect(group.getByRole('button', { name: 'Bug' }).hasAttribute('disabled')).toBe(true);
+});
+
+it('stops offering an attack once it is an own type', () => {
+  render(<Harness />);
+  expect(attackButton('Fire')).toBeTruthy();
+  fireEvent.click(typeButton('Fire'));
+  const attacks = within(screen.getByRole('group', { name: 'Attacks' }));
+  expect(attacks.queryByRole('button', { name: 'Fire' })).toBeNull();
+  fireEvent.click(typeButton('Fire'));
+  expect(attackButton('Fire')).toBeTruthy();
+});
+
 it("adds an opponent's attacks to its own types", () => {
   render(<Harness initial={{ type1: 'Fir', type2: null, attacks: ['Wat'] }} kind="opponent" />);
   expect(screen.getByRole('group', { name: 'Extra attacks' })).toBeTruthy();

@@ -13,9 +13,9 @@ import {
 import type { Pokemon } from '../../shared/pokemon';
 import type { Type } from '../../shared/types';
 import { isTypeName } from '../../shared/types';
-import { CutoffControls } from '../components/CutoffControls';
 import { MatchingPokemon } from '../components/MatchingPokemon';
 import { MatchupGrid } from '../components/MatchupGrid';
+import { MatchupNote } from '../components/MatchupNote';
 import { MemberAttacks } from '../components/MemberAttacks';
 import { MemberChoice } from '../components/MemberChoice';
 import { PokemonPicker } from '../components/PokemonPicker';
@@ -23,6 +23,7 @@ import { Prompt, ResultRow, Section } from '../components/Results';
 import { TeamPicks } from '../components/TeamPicks';
 import { TypeChip } from '../components/TypeChip';
 import { TypePlate } from '../components/TypePlate';
+import { Toggle } from '../components/Toggle';
 import type { AttackTrialState } from '../state/attack-trials';
 import { useAttackTrials, withTrial } from '../state/attack-trials';
 import type { PokemonView } from '../state/picks';
@@ -40,6 +41,9 @@ import {
 } from '../state/picks';
 import styles from './PokemonPage.module.css';
 import ui from './pages.module.css';
+
+/** A part of the results, which is a column of its own on wide windows. */
+const PART = `${ui.part} ${ui.column}`;
 
 interface DefencesProps {
   readonly pokemon: Pokemon;
@@ -183,8 +187,8 @@ function OwnView({ trialState }: { readonly trialState: AttackTrialState }): JSX
   const pick = member ? withTrial(member, trialState.trials) : pokemonPick.value;
   const pokemon = pickToPokemon(pick);
   return (
-    <div class={ui.split}>
-      <div class={styles.own}>
+    <div class={`${ui.split} ${ui.columns}`}>
+      <div class={`${styles.own} ${ui.column}`}>
         <TypePlate pick={pick} />
         <MemberChoice
           label="Show"
@@ -206,27 +210,33 @@ function OwnView({ trialState }: { readonly trialState: AttackTrialState }): JSX
           />
         )}
       </div>
-      <div class={ui.results}>
+      <div class={`${ui.results} ${ui.spread}`}>
         {pokemon ? (
           <>
-            <Section title="Coverage">
-              <MatchupGrid pokemon={pokemon} />
-              <CutoffControls />
-            </Section>
-            <Matchups pokemon={pokemon} />
-            <Defences pokemon={pokemon} />
-            <AttacksToAdd pokemon={pokemon} />
-            <OneAttack pokemon={pokemon} />
-            <MatchingPokemon
-              pick={pick}
-              onChoose={(entry) => {
-                pokemonPick.value = pickPokemon(entry);
-                pokemonMember.value = 'custom';
-              }}
-            />
+            <div class={PART}>
+              <Section title="Coverage">
+                <MatchupGrid pokemon={pokemon} />
+                <MatchupNote />
+              </Section>
+            </div>
+            <div class={PART}>
+              <Matchups pokemon={pokemon} />
+              <Defences pokemon={pokemon} />
+              <AttacksToAdd pokemon={pokemon} />
+              <OneAttack pokemon={pokemon} />
+              <MatchingPokemon
+                pick={pick}
+                onChoose={(entry) => {
+                  pokemonPick.value = pickPokemon(entry);
+                  pokemonMember.value = 'custom';
+                }}
+              />
+            </div>
           </>
         ) : (
-          <Prompt>Pick a type to see its matchups</Prompt>
+          <div class={PART}>
+            <Prompt>Pick a type to see its matchups</Prompt>
+          </div>
         )}
       </div>
     </div>
@@ -236,66 +246,70 @@ function OwnView({ trialState }: { readonly trialState: AttackTrialState }): JSX
 function OpponentView(): JSX.Element {
   const opponent = pickToOpponent(opponentPick.value);
   return (
-    <div class={ui.split}>
-      <PokemonPicker
-        label="Opponent"
-        kind="opponent"
-        pick={opponentPick.value}
-        onChange={(pick) => {
-          opponentPick.value = pick;
-        }}
-      />
-      <div class={ui.results}>
+    <div class={`${ui.split} ${ui.columns}`}>
+      <div class={ui.column}>
+        <PokemonPicker
+          label="Opponent"
+          kind="opponent"
+          pick={opponentPick.value}
+          onChange={(pick) => {
+            opponentPick.value = pick;
+          }}
+        />
+      </div>
+      <div class={`${ui.results} ${ui.spread}`}>
         {opponent ? (
           <>
-            <Section title="Your options">
-              <MatchupGrid pokemon={opponent} opponent />
-              <CutoffControls />
-            </Section>
-            <TeamPicks opponent={opponent} />
-            <Choices opponent={opponent} />
-            <Defences pokemon={opponent} title="Damage it takes" />
-            <MatchingPokemon
-              pick={opponentPick.value}
-              onChoose={(entry) => {
-                opponentPick.value = pickPokemon(entry);
-              }}
-            />
+            <div class={PART}>
+              <Section title="Your options">
+                <MatchupGrid pokemon={opponent} opponent />
+                <MatchupNote />
+              </Section>
+            </div>
+            <div class={PART}>
+              <TeamPicks opponent={opponent} />
+              <Choices opponent={opponent} />
+              <Defences pokemon={opponent} title="Damage it takes" />
+              <MatchingPokemon
+                pick={opponentPick.value}
+                onChoose={(entry) => {
+                  opponentPick.value = pickPokemon(entry);
+                }}
+              />
+            </div>
           </>
         ) : (
-          <Prompt>Pick a type to see what to use against it</Prompt>
+          <div class={PART}>
+            <Prompt>Pick a type to see what to use against it</Prompt>
+          </div>
         )}
       </div>
     </div>
   );
 }
 
-const VIEWS: readonly { readonly view: PokemonView; readonly label: string }[] = [
-  { view: 'own', label: 'My Pokémon' },
-  { view: 'opponent', label: 'Opponent' },
+const VIEWS: readonly { readonly value: PokemonView; readonly label: string }[] = [
+  { value: 'own', label: 'My Pokémon' },
+  { value: 'opponent', label: 'Opponent' },
 ];
 
 export function PokemonPage(): JSX.Element {
   // Held here so that looking at an opponent and coming back keeps them.
   const trialState = useAttackTrials();
   return (
-    <>
+    <div class={ui.workspace}>
       <h1>Pokémon</h1>
-      <div class={styles.views} role="group" aria-label="View">
-        {VIEWS.map(({ view, label }) => (
-          <button
-            key={view}
-            type="button"
-            aria-pressed={pokemonView.value === view}
-            onClick={() => {
-              pokemonView.value = view;
-            }}
-          >
-            {label}
-          </button>
-        ))}
+      <div class={styles.views}>
+        <Toggle
+          label="View"
+          options={VIEWS}
+          chosen={pokemonView.value}
+          onChoose={(view) => {
+            pokemonView.value = view;
+          }}
+        />
       </div>
       {pokemonView.value === 'opponent' ? <OpponentView /> : <OwnView trialState={trialState} />}
-    </>
+    </div>
   );
 }

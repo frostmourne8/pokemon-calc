@@ -6,6 +6,7 @@ import {
   attackChoices,
   chart,
   currentPick,
+  extraAttacks,
   pickPokemon,
   pickToOpponent,
   pickToPokemon,
@@ -23,12 +24,22 @@ interface TypeButtonsProps {
   readonly hint: string;
   readonly types: readonly Type[];
   readonly chosen: readonly TypeName[];
+  /** Not offered; each leaves its place empty, so that the rest stay put. */
+  readonly omitted?: readonly TypeName[];
   /** No more can be added, so only chosen buttons stay enabled. */
   readonly full: boolean;
   readonly onToggle: (name: TypeName) => void;
 }
 
-function TypeButtons({ legend, hint, types, chosen, full, onToggle }: TypeButtonsProps): JSX.Element {
+function TypeButtons({
+  legend,
+  hint,
+  types,
+  chosen,
+  omitted = [],
+  full,
+  onToggle,
+}: TypeButtonsProps): JSX.Element {
   return (
     <div class={styles.choice} role="group" aria-label={legend}>
       <p class={styles.legend}>
@@ -36,6 +47,7 @@ function TypeButtons({ legend, hint, types, chosen, full, onToggle }: TypeButton
       </p>
       <div class={styles.buttons}>
         {types.map(({ name, label }) => {
+          if (omitted.includes(name)) return <span key={name} />;
           const pressed = chosen.includes(name);
           return (
             <button
@@ -88,6 +100,11 @@ export function PokemonPicker({
   showPlate = true,
 }: PokemonPickerProps): JSX.Element {
   const current = currentPick(pick).pick;
+  const ownTypes = [current.type1, current.type2].filter((name) => name !== null);
+  const extras = extraAttacks(current);
+  const choices = attackChoices(pick);
+  // A real Pokémon's list differs from the next one's anyway, so it needs no empty places.
+  const isReal = pick.species !== undefined;
   return (
     <div class={styles.picker} role="group" aria-label={label}>
       {showPlate && <TypePlate pick={pick} />}
@@ -104,7 +121,7 @@ export function PokemonPicker({
           legend="Types"
           hint="Pick one or two"
           types={chart.value.types}
-          chosen={[current.type1, current.type2].filter((name) => name !== null)}
+          chosen={ownTypes}
           full={current.type2 !== null}
           onToggle={(name) => {
             onChange(toggleType(current, name));
@@ -113,9 +130,10 @@ export function PokemonPicker({
       )}
       <TypeButtons
         {...ATTACKS_TEXT[kind]}
-        types={attackChoices(pick)}
-        chosen={current.attacks}
-        full={current.attacks.length >= MAX_ATTACKS}
+        types={isReal ? choices.filter(({ name }) => !ownTypes.includes(name)) : choices}
+        omitted={ownTypes}
+        chosen={extras}
+        full={extras.length >= MAX_ATTACKS}
         onToggle={(name) => {
           onChange(toggleAttack(current, name));
         }}

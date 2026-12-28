@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { findGame, mainGameOf } from '../../shared/games';
 import { DEFAULT_CUTOFFS } from '../../shared/matchups';
 import type { Pick } from './picks';
 import {
@@ -9,11 +10,15 @@ import {
   battleRight,
   cutoffs,
   EMPTY_PICK,
-  generation,
+  chosenGame,
+  includeDlc,
   opponentPick,
   pokemonMember,
   pokemonPick,
   pokemonView,
+  suggestExtras,
+  suggestionGoal,
+  suggestionView,
   resetPicks,
   team,
 } from './picks';
@@ -145,6 +150,53 @@ describe('the opponent on the Pokémon tab', () => {
   );
 });
 
+describe('what suggestions go by', () => {
+  it('is kept, and is total coverage when missing or unknown', () => {
+    const stop = startSavingPicks();
+    suggestionGoal.value = 'common';
+    stop();
+    resetPicks();
+    expect(suggestionGoal.value).toBe('total');
+    loadPicks();
+    expect(suggestionGoal.value).toBe('common');
+    for (const saved of [undefined, 'x']) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...VALID, suggestionGoal: saved }));
+      loadPicks();
+      expect(suggestionGoal.value).toBe('total');
+    }
+  });
+});
+
+describe('whether suggestions use extra attacks', () => {
+  it('is kept, and they do unless saved otherwise', () => {
+    const stop = startSavingPicks();
+    suggestExtras.value = false;
+    stop();
+    resetPicks();
+    expect(suggestExtras.value).toBe(true);
+    loadPicks();
+    expect(suggestExtras.value).toBe(false);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(VALID));
+    loadPicks();
+    expect(suggestExtras.value).toBe(true);
+  });
+});
+
+describe('which suggestions show', () => {
+  it('is kept, and is teammates when missing', () => {
+    const stop = startSavingPicks();
+    suggestionView.value = 'attacks';
+    stop();
+    resetPicks();
+    expect(suggestionView.value).toBe('teammates');
+    loadPicks();
+    expect(suggestionView.value).toBe('attacks');
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(VALID));
+    loadPicks();
+    expect(suggestionView.value).toBe('teammates');
+  });
+});
+
 describe('unusable saved data', () => {
   it.each([
     ['broken JSON', '{bad'],
@@ -220,19 +272,19 @@ describe('real Pokémon and generation', () => {
     const garchomp: Pick = { type1: 'Dra', type2: 'Gro', attacks: ['Fir'], species: 445 };
     const stop = startSavingPicks();
     pokemonPick.value = garchomp;
-    generation.value = 4;
+    chosenGame.value = mainGameOf(4);
     stop();
     resetPicks();
     loadPicks();
     expect(pokemonPick.value).toEqual(garchomp);
-    expect(generation.value).toBe(4);
+    expect(chosenGame.value).toBe(mainGameOf(4));
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(VALID));
     loadPicks();
-    expect(generation.value).toBe(9);
+    expect(chosenGame.value).toBe(mainGameOf(9));
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...VALID, generation: 40 }));
     loadPicks();
-    expect(generation.value).toBe(9);
+    expect(chosenGame.value).toBe(mainGameOf(9));
   });
 
   it('ignores a save with a broken Pokémon number', () => {
@@ -242,5 +294,39 @@ describe('real Pokémon and generation', () => {
     );
     loadPicks();
     expectDefaults();
+  });
+});
+
+describe('the game', () => {
+  it('is kept', () => {
+    const arceus = findGame('legends-arceus');
+    const stop = startSavingPicks();
+    if (arceus) chosenGame.value = arceus;
+    includeDlc.value = true;
+    stop();
+    resetPicks();
+    expect(chosenGame.value).toBe(mainGameOf(9));
+    loadPicks();
+    expect(chosenGame.value).toBe(arceus);
+    expect(includeDlc.value).toBe(true);
+  });
+
+  it('is the main one of the generation in saves from before there were games', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...VALID, generation: 8 }));
+    loadPicks();
+    expect(chosenGame.value).toBe(findGame('sword-shield'));
+  });
+
+  it('has no DLC in saves from before there was a choice', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(VALID));
+    includeDlc.value = true;
+    loadPicks();
+    expect(includeDlc.value).toBe(false);
+  });
+
+  it('is the default when unknown', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...VALID, game: 'pinball' }));
+    loadPicks();
+    expect(chosenGame.value).toBe(mainGameOf(9));
   });
 });

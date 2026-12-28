@@ -30,20 +30,25 @@ export function gradeOf(ratio: Ratio, cutoffs: Cutoffs): Grade {
   return 'neutral';
 }
 
-/** How the Pokémon does against every type combination. */
-export function pairingGrades(pokemon: Pokemon, cutoffs: Cutoffs): readonly PairingGrade[] {
-  return pairingsIn(chartOf(pokemon.type1)).map((pairing) => {
+/** How the Pokémon does against each type combination; all of its chart's unless given. */
+export function pairingGrades(
+  pokemon: Pokemon,
+  cutoffs: Cutoffs,
+  pairings: readonly Pokemon[] = pairingsIn(chartOf(pokemon.type1)),
+): readonly PairingGrade[] {
+  return pairings.map((pairing) => {
     const ratio = matchupAgainst(pokemon, pairing);
     return { pairing, ratio, grade: gradeOf(ratio, cutoffs) };
   });
 }
 
-/** How every type combination would do against the opponent. */
+/** How each type combination would do against the opponent; all of its chart's unless given. */
 export function pairingGradesAgainst(
   opponent: Pokemon,
   cutoffs: Cutoffs,
+  pairings: readonly Pokemon[] = pairingsIn(chartOf(opponent.type1)),
 ): readonly PairingGrade[] {
-  return pairingsIn(chartOf(opponent.type1)).map((pairing) => {
+  return pairings.map((pairing) => {
     const ratio = matchupAgainst(pairing, opponent);
     return { pairing, ratio, grade: gradeOf(ratio, cutoffs) };
   });
