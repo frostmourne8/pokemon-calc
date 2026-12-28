@@ -39,6 +39,10 @@ export function App(): JSX.Element {
           <Route default component={RedirectHome} />
         </Router>
       </main>
+      <footer class={styles.footer}>
+        Unofficial fan project, not affiliated with Nintendo or The Pokémon Company. Pokémon names and
+        artwork belong to their owners.
+      </footer>
     </LocationProvider>
   );
 }

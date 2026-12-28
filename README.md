@@ -14,6 +14,10 @@ Your picks, team and cutoffs are saved in the browser on that device. On the Tea
 saves the team to a JSON file and **Import team** loads one back. `pnpm build` writes a static
 site to `dist/`. Host it at the root of a site that serves `index.html` for unknown paths.
 
+Search engines are asked not to list the site: by a tag in `index.html`, and by `public/_headers`, which
+Cloudflare Pages reads and which covers the pictures too. Don't block them in a `robots.txt` as well, or they
+won't see the request.
+
 To reach it from other devices on a Tailscale network, serve the build and forward a port to it:
 
 ```sh

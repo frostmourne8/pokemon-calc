@@ -21,6 +21,15 @@ it.each(['Battle', 'Team', 'Type chart'])('opens the %s tab', async (name) => {
   expect(screen.getByRole('link', { name: 'Pokémon' }).hasAttribute('aria-current')).toBe(false);
 });
 
+it('says on every tab that it is unofficial', async () => {
+  render(<App />);
+  for (const name of ['Battle', 'Team', 'Type chart', 'Pokémon']) {
+    fireEvent.click(screen.getByRole('link', { name }));
+    await screen.findByRole('heading', { level: 1, name });
+    expect(screen.getByRole('contentinfo').textContent).toMatch(/^Unofficial fan project, not affiliated with/);
+  }
+});
+
 it('sends unknown addresses to the Pokémon tab', async () => {
   window.history.replaceState(null, '', '/nowhere');
   render(<App />);
