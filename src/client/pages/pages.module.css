@@ -16,6 +16,8 @@
   padding: var(--space-4);
   border-radius: var(--radius-l);
   background: var(--surface);
+
+  --cap-color: var(--bg);
 }
 
 /* One card, whose parts become cards of their own where there is room for a column each. */

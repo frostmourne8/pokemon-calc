@@ -1,0 +1,23 @@
+.line {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.label {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.hits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: baseline;
+}
+
+/* Both lists run on in the same lines, with the word between them. */
+.list {
+  display: contents;
+}

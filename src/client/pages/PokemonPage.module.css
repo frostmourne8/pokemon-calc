@@ -44,13 +44,6 @@
   padding-top: var(--space-4);
 }
 
-/* On narrow screens, what a custom Pokémon would be comes after the choices for it. */
-@media (max-width: 55.99rem) {
-  .info:has(+ .side section[aria-label='Custom Pokémon']) {
-    order: 1;
-  }
-}
-
 @media (min-width: 56rem) {
   .panel {
     padding: var(--space-5);

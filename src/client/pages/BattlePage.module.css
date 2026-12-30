@@ -1,63 +1,86 @@
+/* The page scrolls as one, so that no panel gets a scrollbar of its own when something in it opens. */
+.page,
 .battle,
-.sides,
-.results {
-  display: grid;
-  gap: var(--space-5) var(--space-6);
-}
-
-.side {
-  display: grid;
-  gap: var(--space-3);
-  align-content: start;
-}
-
-.panels {
+.about {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
 
-/* Fits nearly every battle, so the ranking below stays put as you pick from it. */
-.details {
-  min-height: 40rem;
+.opponent {
+  display: contents;
 }
 
-/* The results are last here, and need the most room. */
-.battle {
-  --columns: minmax(0, 1fr) minmax(0, 1fr) 37.5rem;
+/* On a phone, who to send out matters more than what the opponent is like. */
+.about {
+  order: 1;
 }
 
-.edge {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
-  align-items: baseline;
-  font-size: 1.25rem;
+:is(.send, .seen, .about) > section {
+  border-top: 0;
+  padding-block: 0;
 }
 
-.edge strong,
-.times {
-  color: var(--text);
-  font-weight: 800;
-}
-
-@media (min-width: 48rem) {
-  .details {
-    min-height: 21.5rem;
+/* Everything about the opponent on the left. What is left over goes below that. */
+@media (min-width: 56rem) {
+  .battle {
+    grid-template-rows: auto auto 1fr;
+    grid-template-columns: 21rem minmax(0, 1fr);
   }
 
-  .sides {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .who,
+  .about,
+  .seen {
+    grid-column: 1;
   }
 
-  .results {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  .about {
+    order: 0;
+  }
+
+  .send {
+    grid-row: 1 / span 3;
+    grid-column: 2;
   }
 }
 
-/* The results are in a narrower column here, so they wrap more. */
-@media (min-width: 88rem) and (min-height: 40rem) {
-  .details {
-    min-height: 27rem;
+/* Its attacks get a column of their own beside the rest about it, so that opening them moves nothing else. */
+@media (min-width: 88rem) {
+  /* All as tall as the tallest. Only an open list goes on into the second row, so the others stay as they are. */
+  .battle {
+    grid-template-rows: auto 1fr;
+    grid-template-columns: 23rem 25rem minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .opponent {
+    display: flex;
+    grid-row: 1;
+    flex-direction: column;
+    grid-column: 1;
+    gap: var(--space-5);
+  }
+
+  .battle :is(.who, .about, .send, .seen) {
+    align-self: stretch;
+  }
+
+  .opponent > :last-child {
+    flex: 1;
+    align-content: start;
+  }
+
+  .send {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .seen {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+
+  .waiting {
+    grid-column: 2 / -1;
   }
 }

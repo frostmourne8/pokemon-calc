@@ -241,18 +241,18 @@ function plain(text: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
-/** Pokémon whose name contains the text, in the order given; all of them for no text. */
-export function filterByName(entries: readonly DexEntry[], text: string): readonly DexEntry[] {
+/** Those whose name contains the text, in the order given; all of them for no text. */
+export function filterByName<T extends { readonly name: string }>(entries: readonly T[], text: string): readonly T[] {
   const wanted = plain(text);
   return entries.filter(({ name }) => plain(name).includes(wanted));
 }
 
-/** Pokémon whose name contains the text; names that start with it come first. */
-export function searchPokemon(
-  entries: readonly DexEntry[],
+/** Those whose name contains the text; names that start with it come first. */
+export function searchByName<T extends { readonly name: string }>(
+  entries: readonly T[],
   text: string,
   limit: number,
-): readonly DexEntry[] {
+): readonly T[] {
   const wanted = plain(text);
   if (wanted === '') return [];
   const matches = filterByName(entries, text);

@@ -4,15 +4,13 @@ import { pokemonTypes } from '../../shared/pokemon';
 import type { AttacksState } from '../pokedex/use-attacks';
 import type { DexEntry } from '../pokedex/pokedex';
 import type { Pick } from '../state/picks';
-import { addToTeam, currentPick, editMember, EMPTY_PICK, givenName, joiningMember, pickPokemon, team } from '../state/picks';
+import { addToTeam, editMember, EMPTY_PICK, givenName, joiningMember, pickPokemon, team } from '../state/picks';
 import { pickToPokemon, withRealAttacks } from '../state/pick-attacks';
 import { scoredTeam } from '../state/team-coverage';
 import styles from './AddPokemon.module.css';
-import { CustomPokemon } from './CustomPokemon';
 import { PokemonChooser } from './PokemonChooser';
 import { TeamAttacks } from './TeamAttacks';
 import { TeamPill } from './TeamPill';
-import { TypePlate } from './TypePlate';
 
 interface AddPokemonProps {
   readonly attacks: AttacksState;
@@ -20,23 +18,20 @@ interface AddPokemonProps {
   readonly onCancel: () => void;
 }
 
-/** Finds or makes up a Pokémon and picks its attacks, as on the Pokémon tab, to add it to the team. */
+/** Finds a Pokémon and picks its attacks, as on the Pokémon tab, to add it to the team. */
 export function AddPokemon({ attacks, onAdded, onCancel }: AddPokemonProps): JSX.Element {
   const [chosen, setChosen] = useState<Pick>(EMPTY_PICK);
-  /** The custom Pokémon being made, or null when none is. */
-  const [draft, setDraft] = useState<Pick | null>(null);
   const ref = useRef<HTMLElement>(null);
   const pokemon = pickToPokemon(chosen);
   const name = givenName(editMember(EMPTY_PICK, chosen));
-  const isCustom = chosen.species === undefined && chosen.type1 !== null;
 
   useEffect(() => {
     ref.current?.querySelector('input')?.focus();
   }, []);
   // The grid shows what it would fill.
   useEffect(() => {
-    joiningMember.value = editMember(EMPTY_PICK, draft ?? chosen);
-  }, [draft, chosen]);
+    joiningMember.value = editMember(EMPTY_PICK, chosen);
+  }, [chosen]);
   useEffect(
     () => () => {
       joiningMember.value = null;
@@ -44,12 +39,8 @@ export function AddPokemon({ attacks, onAdded, onCancel }: AddPokemonProps): JSX
     [],
   );
 
-  function choose(next: Pick): void {
-    setChosen(next);
-    setDraft(null);
-  }
   function chooseEntry(entry: DexEntry): void {
-    choose(pickPokemon(entry));
+    setChosen(pickPokemon(entry));
   }
 
   return (
@@ -60,38 +51,12 @@ export function AddPokemon({ attacks, onAdded, onCancel }: AddPokemonProps): JSX
           Back to team
         </button>
       </div>
-      <PokemonChooser
-        species={draft ? undefined : chosen.species}
-        custom={isCustom}
-        makingCustom={draft !== null}
-        onChooseEntry={chooseEntry}
-        onMakeCustom={() => {
-          setDraft(draft ? null : isCustom ? currentPick(chosen).pick : EMPTY_PICK);
-        }}
-      />
-      {draft && (
-        <CustomPokemon
-          draft={draft}
-          typesOnly
-          onChange={setDraft}
-          onUse={() => {
-            choose(draft);
-          }}
-          onCancel={() => {
-            setDraft(null);
-          }}
-          onChooseEntry={chooseEntry}
-        />
-      )}
-      {!draft && chosen.type1 !== null && (
+      <PokemonChooser species={chosen.species} onChooseEntry={chooseEntry} />
+      {pokemon && name !== null && (
         <>
-          {pokemon && name !== null ? (
-            <div>
-              <TeamPill name={name} types={pokemonTypes(pokemon)} species={chosen.species} />
-            </div>
-          ) : (
-            <TypePlate pick={chosen} />
-          )}
+          <div>
+            <TeamPill name={name} types={pokemonTypes(pokemon)} species={chosen.species} />
+          </div>
           <TeamAttacks
             pick={chosen}
             onChange={setChosen}

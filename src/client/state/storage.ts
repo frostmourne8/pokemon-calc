@@ -6,10 +6,8 @@ import { MAX_ATTACKS } from '../../shared/pokemon';
 import { GENERATIONS, isTypeName } from '../../shared/types';
 import type { Moveset } from './moveset';
 import { moveTypes } from './moveset';
-import type { BattleMember, Pick, TeamMember, TeamsByGame } from './picks';
+import type { Pick, ShownMember, TeamMember, TeamsByGame } from './picks';
 import {
-  battleLeft,
-  battleMember,
   battleRight,
   cutoffs,
   chosenGame,
@@ -37,10 +35,7 @@ const SAVE_VERSION = 1;
 export interface Save {
   readonly version: typeof SAVE_VERSION;
   readonly pokemon: Pick;
-  readonly battleLeft: Pick;
   readonly battleRight: Pick;
-  /** Missing from saves made before battles knew about the team. */
-  readonly battleMember?: unknown;
   /** Missing from saves made before the Pokémon tab knew about the team. */
   readonly pokemonMember?: unknown;
   /** The one for `game`. */
@@ -126,7 +121,6 @@ export function isSave(value: unknown): value is Save {
     isRecord(value) &&
     value.version === SAVE_VERSION &&
     isPick(value.pokemon) &&
-    isPick(value.battleLeft) &&
     isPick(value.battleRight) &&
     isTeam(value.team) &&
     isCutoffs(value.cutoffs)
@@ -143,10 +137,9 @@ function readSave(): Save | null {
   }
 }
 
-/** The saved choice, or null when it is missing or points at nobody. */
-function toMember(saved: unknown, members: readonly TeamMember[]): BattleMember {
-  if (saved === 'custom') return saved;
-  return typeof saved === 'number' && members[saved] !== undefined ? saved : null;
+/** The saved choice, unless it is missing or points at nobody. */
+function toMember(saved: unknown, members: readonly TeamMember[]): ShownMember {
+  return typeof saved === 'number' && members[saved] !== undefined ? saved : 'custom';
 }
 
 function toGame(save: Save): Game {
@@ -167,12 +160,10 @@ export function loadSave(save: Save): void {
   const { own, others } = splitTeams(save, game);
   batch(() => {
     pokemonPick.value = save.pokemon;
-    battleLeft.value = save.battleLeft;
     battleRight.value = save.battleRight;
     team.value = own;
     otherTeams.value = others;
-    battleMember.value = toMember(save.battleMember, own);
-    pokemonMember.value = toMember(save.pokemonMember, own) ?? 'custom';
+    pokemonMember.value = toMember(save.pokemonMember, own);
     cutoffs.value = save.cutoffs;
     chosenGame.value = game;
     includeDlc.value = save.includeDlc === true;
@@ -193,9 +184,7 @@ export function currentSave(): Save {
   return {
     version: SAVE_VERSION,
     pokemon: pokemonPick.value,
-    battleLeft: battleLeft.value,
     battleRight: battleRight.value,
-    battleMember: battleMember.value,
     pokemonMember: pokemonMember.value,
     team: team.value,
     otherTeams: otherTeams.value,

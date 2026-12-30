@@ -7,7 +7,7 @@ import { pokemonTypes } from '../../shared/pokemon';
 import type { TypeName } from '../../shared/types';
 import { chartFor } from '../../shared/types';
 import type { DexEntry } from './pokedex';
-import { inFamilies, nameOfPokemon, commonPairings, linesWith, pairingsFor, pokedexFor, searchPokemon, withTypes } from './pokedex';
+import { inFamilies, nameOfPokemon, commonPairings, linesWith, pairingsFor, pokedexFor, searchByName, withTypes } from './pokedex';
 
 const SPRITES = fileURLToPath(new URL('../../../public/sprites/', import.meta.url));
 
@@ -370,9 +370,9 @@ describe('pokedexFor', () => {
   });
 });
 
-describe('searchPokemon', () => {
+describe('searchByName', () => {
   const found = (text: string): readonly string[] =>
-    searchPokemon(pokedexFor(SCARLET), text, 5).map(({ name }) => name);
+    searchByName(pokedexFor(SCARLET), text, 5).map(({ name }) => name);
 
   it('puts names that start with the text first', () => {
     expect(found('chomp')).toEqual(['Garchomp']);
@@ -383,8 +383,8 @@ describe('searchPokemon', () => {
   it('ignores case, accents, spaces and punctuation', () => {
     expect(found('FLABEBE')[0]).toBe('Flabébé');
     const letsGo = pokedexFor(gameCalled('lets-go'));
-    expect(searchPokemon(letsGo, 'mr mime', 5)[0]?.name).toBe('Mr. Mime');
-    expect(searchPokemon(letsGo, 'farfetchd', 5)[0]?.name).toBe('Farfetch’d');
+    expect(searchByName(letsGo, 'mr mime', 5)[0]?.name).toBe('Mr. Mime');
+    expect(searchByName(letsGo, 'farfetchd', 5)[0]?.name).toBe('Farfetch’d');
   });
 
   it('finds nothing for blank text, and no more than asked', () => {

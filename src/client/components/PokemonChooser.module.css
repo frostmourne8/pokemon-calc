@@ -20,17 +20,23 @@
   min-height: 3rem;
 }
 
+/* Both are as wide as each other, on one line where there is room. */
 .search {
-  flex: 1 1 16rem;
-  max-width: 26rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  flex: 1 1 32rem;
+  gap: var(--space-3) var(--space-4);
+  align-items: end;
+  min-width: 0;
+  max-width: 48rem;
 }
 
-.custom {
+.find {
   min-height: 3rem;
   border-style: dashed;
   border-width: 2px;
 }
 
-.custom[aria-expanded='true'] {
+.find[aria-expanded='true'] {
   border-color: var(--accent);
 }

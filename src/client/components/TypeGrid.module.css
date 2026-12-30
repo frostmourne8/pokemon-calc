@@ -214,41 +214,38 @@
   box-shadow: inset 0 0 0 5px var(--surface);
 }
 
-/* Belongs with the line above it. */
-.breakdown {
-  margin-top: calc(-1 * var(--space-2));
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
 .rarity {
   color: var(--muted);
 }
 
+/* Room for the details of a chosen square, so that what follows stays put. */
 .details {
+  min-height: 3.5rem;
+}
+
+.details p {
+  line-height: 1.5rem;
+}
+
+.details .which {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
+  gap: 0 var(--space-1);
   align-items: center;
-  align-content: start;
-  /* Room for the longer details, so that what follows stays put. */
-  min-height: 7.25rem;
+  min-height: 2rem;
 }
 
-@media (min-width: 48rem) {
-  .details {
-    min-height: 3.75rem;
-  }
+.which .rarity {
+  margin-left: var(--space-2);
 }
 
-.chips {
-  display: flex;
-  gap: var(--space-1);
-}
-
-/* On a phone, highlighting adds a second line. */
+/* On a phone, what a matchup is like can take two lines. */
 @media (max-width: 30rem) {
-  .summary {
-    min-height: 3rem;
+  .empty {
+    min-height: 5rem;
+  }
+
+  .long {
+    display: none;
   }
 }

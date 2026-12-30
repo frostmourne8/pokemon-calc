@@ -6,7 +6,6 @@ import { AttackChoices } from '../components/AttackChoices';
 import { AttackSlots } from '../components/AttackSlots';
 import { CommonMatchups } from '../components/CommonMatchups';
 import { CoverageGrid, CoverageHelp } from '../components/CoverageGrid';
-import { CustomPokemon } from '../components/CustomPokemon';
 import { MatchupGrid, MatchupHelp } from '../components/MatchupGrid';
 import { PokemonChooser } from '../components/PokemonChooser';
 import { PokemonInfo } from '../components/PokemonInfo';
@@ -20,7 +19,6 @@ import { useAttacks } from '../pokedex/use-attacks';
 import { useAttackTrials, withTrial } from '../state/attack-trials';
 import type { Pick } from '../state/picks';
 import {
-  currentPick,
   editMember,
   EMPTY_PICK,
   game,
@@ -69,8 +67,6 @@ function TeamAfterSwap({ pick, pokemon, position }: TeamAfterSwapProps): JSX.Ele
 export function PokemonPage(): JSX.Element {
   const trialState = useAttackTrials();
   const attacks = useAttacks(game.value);
-  /** The custom Pokémon being made, or null when none is. */
-  const [draft, setDraft] = useState<Pick | null>(null);
   const [joined, setJoined] = useState<Joined | null>(null);
   /** Choosing a member to make way, with one pressed or pointed at to preview that. */
   const [replacing, setReplacing] = useState(false);
@@ -82,13 +78,12 @@ export function PokemonPage(): JSX.Element {
   const shown = shownMember.value;
   const member = shown === 'custom' ? undefined : team.value[shown];
   const chosen = member ? withTrial(member, trialState.trials) : pokemonPick.value;
-  const isCustom = chosen.species === undefined && chosen.type1 !== null;
   const details =
-    attacks.attacks && !draft && chosen.species !== undefined
+    attacks.attacks && chosen.species !== undefined
       ? attackDetails(attacks.attacks, chosen.species)
       : null;
   // Until its attacks are there, it goes by types.
-  const pick = draft ?? (details ? realAttacks(chosen, details) : chosen);
+  const pick = details ? realAttacks(chosen, details) : chosen;
   const pokemon = pickToPokemon(pick);
   const unsaved =
     member !== undefined &&
@@ -108,13 +103,9 @@ export function PokemonPage(): JSX.Element {
     setJoined({ member: putInTeam(pick, position), text });
     compare(false);
   }
-  function show(next: Pick): void {
-    pokemonPick.value = next;
-    pokemonMember.value = 'custom';
-    setDraft(null);
-  }
   function chooseEntry(entry: DexEntry): void {
-    show(pickPokemon(entry));
+    pokemonPick.value = pickPokemon(entry);
+    pokemonMember.value = 'custom';
   }
   function changeAttacks(next: Pick): void {
     if (member) {
@@ -128,25 +119,18 @@ export function PokemonPage(): JSX.Element {
       <h1>Pokémon</h1>
       <div class={styles.panel}>
         <PokemonChooser
-          species={member || draft ? undefined : pick.species}
-          custom={isCustom}
-          makingCustom={draft !== null}
+          species={member ? undefined : pick.species}
           members={{
-            chosen: member && !draft && typeof shown === 'number' ? shown : null,
+            chosen: member && typeof shown === 'number' ? shown : null,
             onChoose: (position) => {
               pokemonMember.value = position;
-              setDraft(null);
               compare(false);
             },
           }}
           onChooseEntry={chooseEntry}
-          onMakeCustom={() => {
-            const { type1, type2, attacks: types } = currentPick(chosen).pick;
-            setDraft(draft ? null : isCustom ? { type1, type2, attacks: types } : EMPTY_PICK);
-          }}
         />
       </div>
-      {pick.type1 === null && !draft ? (
+      {pick.type1 === null ? (
         <div class={styles.panel}>
           <Prompt>Choose a Pokémon to see its matchups and attacks</Prompt>
         </div>
@@ -156,22 +140,7 @@ export function PokemonPage(): JSX.Element {
             <PokemonInfo pick={pick} details={details} />
           </div>
           <div class={styles.side}>
-            {draft && (
-              <div class={styles.panel}>
-                <CustomPokemon
-                  draft={draft}
-                  onChange={setDraft}
-                  onUse={() => {
-                    show(draft);
-                  }}
-                  onCancel={() => {
-                    setDraft(null);
-                  }}
-                  onChooseEntry={chooseEntry}
-                />
-              </div>
-            )}
-            {pokemon && !draft && (
+            {pokemon && (
               <>
                 <div ref={panelRef} class={`${styles.panel} ${styles.results}`}>
                   <div class={styles.coverage}>

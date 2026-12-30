@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { findGame } from '../../shared/games';
 import { TeamPage } from '../pages/TeamPage';
-import { makeCustom } from '../test-support';
+import { findByName } from '../test-support';
 import { backupText } from '../state/backup';
 import { caught } from '../state/caught';
 import type { Pick } from '../state/picks';
@@ -117,7 +117,7 @@ it('stops offering undo once something is changed', async () => {
   await waitFor(() => {
     expect(panel()).toBeNull();
   });
-  makeCustom('Fire');
+  findByName('Garchomp');
   fireEvent.click(button('Add to team'));
   open();
   expect(button('Undo import').disabled).toBe(true);

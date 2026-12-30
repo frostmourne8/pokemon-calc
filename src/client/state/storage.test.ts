@@ -5,8 +5,6 @@ import { findGame, mainGameOf } from '../../shared/games';
 import { DEFAULT_CUTOFFS } from '../../shared/matchups';
 import type { Pick } from './picks';
 import {
-  battleLeft,
-  battleMember,
   battleRight,
   cutoffs,
   EMPTY_PICK,
@@ -29,7 +27,6 @@ const FIRE: Pick = { type1: 'Fir', type2: null, attacks: ['Ele'] };
 const VALID = {
   version: 1,
   pokemon: FIRE,
-  battleLeft: FIRE,
   battleRight: EMPTY_PICK,
   team: [FIRE],
   cutoffs: { upper: 2, lower: 1 },
@@ -53,7 +50,7 @@ function expectDefaults(): void {
 describe('a save from a game that is no longer in the app', () => {
   it('keeps every team, with the default game on show', () => {
     const own = { ...FIRE, name: 'Own' };
-    const save = { ...VALID, game: 'champions', battleMember: 0, otherTeams: { 'scarlet-violet': [own], 'gen-1': [FIRE] } };
+    const save = { ...VALID, game: 'champions', otherTeams: { 'scarlet-violet': [own], 'gen-1': [FIRE] } };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
     loadPicks();
     expect(chosenGame.value.id).toBe('scarlet-violet');
@@ -66,7 +63,6 @@ describe('saving and loading', () => {
   it('keeps picks, team and cutoffs', () => {
     const stop = startSavingPicks();
     pokemonPick.value = FIRE;
-    battleLeft.value = FIRE;
     battleRight.value = { ...FIRE, type2: 'Fly' };
     team.value = [{ ...FIRE, name: 'Blaze' }, EMPTY_PICK];
     cutoffs.value = { upper: 2, lower: 1 };
@@ -76,7 +72,6 @@ describe('saving and loading', () => {
     loadPicks();
 
     expect(pokemonPick.value).toEqual(FIRE);
-    expect(battleLeft.value).toEqual(FIRE);
     expect(battleRight.value).toEqual({ ...FIRE, type2: 'Fly' });
     expect(team.value).toEqual([{ ...FIRE, name: 'Blaze' }, EMPTY_PICK]);
     expect(cutoffs.value).toEqual({ upper: 2, lower: 1 });
@@ -96,29 +91,12 @@ it('loads saves from when one attack type could be looked up', () => {
   expect(team.value).toEqual([FIRE]);
 });
 
-describe('the team member in battle', () => {
-  it('is kept', () => {
-    const stop = startSavingPicks();
-    team.value = [FIRE];
-    battleMember.value = 0;
-    stop();
-    resetPicks();
-    loadPicks();
-    expect(battleMember.value).toBe(0);
-  });
-
-  it('can be the custom entry', () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...VALID, battleMember: 'custom' }));
-    loadPicks();
-    expect(battleMember.value).toBe('custom');
-  });
-
-  it.each([undefined, null, 5, -1, 0.5, 'x'])('is nobody when saved as %s', (saved) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...VALID, battleMember: saved }));
-    loadPicks();
-    expect(team.value).toEqual([FIRE]);
-    expect(battleMember.value).toBeNull();
-  });
+it('loads saves from when battles had a Pokémon of yours', () => {
+  const save = { ...VALID, battleLeft: FIRE, battleMember: 0, battleRight: FIRE };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+  loadPicks();
+  expect(team.value).toEqual([FIRE]);
+  expect(battleRight.value).toEqual(FIRE);
 });
 
 describe('the team member on the Pokémon tab', () => {
@@ -245,11 +223,11 @@ describe('the team for each game', () => {
 
   it('stays when the same game is chosen or its DLC is included', () => {
     team.value = [FIRE];
-    battleMember.value = 0;
+    pokemonMember.value = 0;
     chooseGame(SCARLET);
     includeDlc.value = true;
     expect(team.value).toEqual([FIRE]);
-    expect(battleMember.value).toBe(0);
+    expect(pokemonMember.value).toBe(0);
   });
 
   it('stays empty once emptied', () => {
@@ -262,15 +240,11 @@ describe('the team for each game', () => {
     expect(team.value).toEqual([]);
   });
 
-  it('leaves nobody of the other team chosen, but keeps custom entries', () => {
+  it('leaves nobody of the other team chosen', () => {
     team.value = [FIRE];
-    battleMember.value = 0;
     pokemonMember.value = 0;
     chooseGame(SWORD);
-    expect([battleMember.value, pokemonMember.value]).toEqual([null, 'custom']);
-    battleMember.value = 'custom';
-    chooseGame(SCARLET);
-    expect(battleMember.value).toBe('custom');
+    expect(pokemonMember.value).toBe('custom');
   });
 
   it('is kept for all of them', () => {
@@ -329,7 +303,7 @@ describe('unusable saved data', () => {
     ['broken JSON', '{bad'],
     ['null', 'null'],
     ['another version', '{"version":99}'],
-    ['an unknown type', JSON.stringify({ ...VALID, battleLeft: { ...FIRE, type1: 'Fire' } })],
+    ['an unknown type', JSON.stringify({ ...VALID, battleRight: { ...FIRE, type1: 'Fire' } })],
     ['the same type twice', JSON.stringify({ ...VALID, pokemon: { ...FIRE, type2: 'Fir' } })],
     ['a second type alone', JSON.stringify({ ...VALID, pokemon: { ...EMPTY_PICK, type2: 'Fir' } })],
     [

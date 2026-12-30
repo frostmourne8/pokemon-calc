@@ -8,7 +8,7 @@ import { findPokemon } from '../pokedex/pokedex';
 import type { Move } from './moveset';
 import { addMove } from './moveset';
 import type { Pick } from './picks';
-import { chosenGame, chosenMaxLevel, game, pickPokemon, resetPicks, toggleAttack, toggleType, withAttackTypes } from './picks';
+import { chosenGame, chosenMaxLevel, game, pickPokemon, resetPicks, toggleAttack, withAttackTypes } from './picks';
 import { pickToPokemon } from './pick-attacks';
 import { canChoose, chooseMove, realAttacks, removeMove, sameMoves } from './real-attacks';
 
@@ -218,10 +218,6 @@ describe('choosing types for one with real attacks', () => {
   it('fills a gap with an own type', () => {
     const none: Pick = { ...pick, attacks: ['Fir'], moveset: [move('Fir', 'Fire Fang')] };
     expect(toggleAttack(none, 'Fir').attacks.toSorted()).toEqual(['Dra', 'Gro']);
-  });
-
-  it('leaves its old own types behind when it becomes a custom entry', () => {
-    expect(toggleType(pick, 'Dra')).toEqual({ type1: 'Gro', type2: null, attacks: ['Fir'] });
   });
 });
 

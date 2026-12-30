@@ -14,7 +14,6 @@ import {
   includeDlc,
   resetPicks,
   toggleAttack,
-  toggleType,
 } from './picks';
 
 beforeEach(() => {
@@ -42,9 +41,8 @@ describe('a real Pokémon', () => {
     expect(names(pickToPokemon(pick)?.attacks)).toEqual(['Dra', 'Gro']);
   });
 
-  it('becomes a custom entry when its types are changed, but not its attacks', () => {
+  it('stays the same Pokémon when its attacks are changed', () => {
     expect(toggleAttack(real(GARCHOMP), 'Fir').species).toBe(GARCHOMP);
-    expect(toggleType(real(GARCHOMP), 'Gro')).toEqual({ type1: 'Dra', type2: null, attacks: [] });
   });
 
   it('has the types and attacks of the chosen generation, without changing the pick', () => {
@@ -93,7 +91,7 @@ describe('editMember', () => {
   });
 
   it('drops that name with the Pokémon, but keeps a nickname', () => {
-    const custom = toggleType(real(GARCHOMP), 'Gro');
+    const custom = { type1: 'Dra', type2: null, attacks: [] } as const;
     expect(editMember({ ...real(GARCHOMP), name: 'Garchomp' }, custom)).toEqual(custom);
     expect(editMember({ ...real(GARCHOMP), name: 'Rex' }, custom)).toEqual({ ...custom, name: 'Rex' });
     expect(editMember({ ...real(GARCHOMP), name: 'Rex' }, toggleAttack(real(GARCHOMP), 'Fir')).name).toBe('Rex');

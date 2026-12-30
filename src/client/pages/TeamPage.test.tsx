@@ -6,7 +6,7 @@ import { loadAttacks } from '../pokedex/attacks';
 import { commonPairings, findPokemon, linesWith, pairingsFor } from '../pokedex/pokedex';
 import type { Pick } from '../state/picks';
 import { chosenGame, cutoffs, EMPTY_PICK, game, includeDlc, pickPokemon, resetPicks, chosenMaxLevel, team } from '../state/picks';
-import { listed, makeCustom, removeMember } from '../test-support';
+import { findByName, findByType, listed, removeMember } from '../test-support';
 import { TeamPage } from './TeamPage';
 
 const FIRE: Pick = { ...EMPTY_PICK, type1: 'Fir' };
@@ -72,7 +72,7 @@ describe('with a max level', () => {
     if (water) fireEvent.click(water);
     const lines = linesWith(['Wat'], chosenGame.value, 15);
     expect(lines).toBeLessThan(linesWith(['Wat'], chosenGame.value));
-    expect(screen.getByText(`Common: ${lines} evolution lines`)).toBeTruthy();
+    expect(screen.getAllByRole('status').some(({ textContent }) => textContent.includes(`Common: ${lines} evolution lines`))).toBe(true);
   });
 });
 
@@ -138,24 +138,14 @@ describe('adding a Pokémon', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: /^Garchomp ?\(/ }));
   });
 
-  it('makes one up, or takes a real one with its types', () => {
+  it('finds one by its types', () => {
     render(<TeamPage />);
     fireEvent.click(button('Add Pokémon'));
-    makeCustom('Fire');
-    const attacks = within(screen.getByRole('group', { name: 'Attacks' }));
-    fireEvent.click(attacks.getByRole('button', { name: /^Ice/ }));
-    fireEvent.click(button('Add to team'));
-    expect(team.value).toEqual([{ ...FIRE, attacks: ['Ice'] }]);
-
-    fireEvent.click(button('Add Pokémon'));
-    fireEvent.click(button('Make a custom Pokémon'));
-    const types = within(screen.getByRole('group', { name: 'Types' }));
-    fireEvent.click(types.getByRole('button', { name: 'Dragon' }));
-    fireEvent.click(types.getByRole('button', { name: 'Ground' }));
+    findByType('Dragon', 'Ground');
     fireEvent.click(button('Choose Garchomp'));
     expect(screen.queryByRole('group', { name: 'Types' })).toBeNull();
     fireEvent.click(button('Add to team'));
-    expect(team.value[1]?.species).toBe(445);
+    expect(team.value[0]?.species).toBe(445);
   });
 
   it('says what each attack would add to the team, as many as it then does', () => {
@@ -163,14 +153,16 @@ describe('adding a Pokémon', () => {
     team.value = [FIRE, WATER_GROUND];
     render(<TeamPage />);
     fireEvent.click(button('Add Pokémon'));
-    makeCustom('Normal');
+    findByName('Garchomp');
     const filling = (): number =>
       new Set(
         screen
           .queryAllByRole('button', { name: /but would be by/ })
           .map((one) => (one.getAttribute('aria-label') ?? '').replace(/:.*/, '').split('/').toSorted().join()),
       ).size;
-    const attack = within(screen.getByRole('group', { name: 'Attacks' })).getAllByRole('button', { name: /adds \d+ good/ })[0];
+    // Makes room for one.
+    fireEvent.click(within(screen.getByRole('list', { name: 'Attacks used' })).getAllByRole('button')[0] ?? document.body);
+    const attack = within(screen.getByRole('region', { name: 'Add a Pokémon' })).getAllByRole('button', { name: /adds \d+ good/ })[0];
     const more = Number(/adds (\d+) good/.exec(attack?.getAttribute('aria-label') ?? '')?.[1]);
     const before = filling();
     if (attack) fireEvent.click(attack);
@@ -372,9 +364,9 @@ it('moves keyboard focus to the added member, even the sixth', () => {
   team.value = Array.from({ length: 5 }, () => FIRE);
   render(<TeamPage />);
   fireEvent.click(button('Add Pokémon'));
-  makeCustom('Water');
+  findByName('Garchomp');
   fireEvent.click(button('Add to team'));
-  expect(document.activeElement).toBe(screen.getByRole('heading', { name: /^Pokémon 6 ?\(/ }));
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: /^Garchomp ?\(/ }));
 });
 
 it('moves keyboard focus to a neighbour after removing, or to Add when none is left', () => {
@@ -466,16 +458,16 @@ it('keeps the same members highlighted when another is removed', () => {
   expect(isPressed('Highlight Pokémon 1')).toBe(true);
   removeMember('Pokémon 1');
   fireEvent.click(button('Add Pokémon'));
-  makeCustom('Fire');
+  findByName('Garchomp');
   fireEvent.click(button('Add to team'));
-  expect(isPressed('Highlight Pokémon 1')).toBe(false);
+  expect(isPressed('Highlight Garchomp')).toBe(false);
 });
 
 it('cannot highlight a member that has no type', () => {
   team.value = [EMPTY_PICK, FIRE];
   render(<TeamPage />);
   expect(screen.queryByRole('button', { name: 'Highlight Pokémon 1' })).toBeNull();
-  expect(screen.queryByText(/^Highlighted:/)).toBeNull();
+  expect(screen.queryByText(/ highlighted$/)).toBeNull();
   fireEvent.click(button('Highlight Pokémon 2'));
   expect(button('Steel: covered by Fire, highlighted')).toBeTruthy();
 });

@@ -17,11 +17,9 @@ function sizeOf(name: string): string | undefined {
   return name.split(' ').some((word) => word.length > LONG_WORD) ? styles.long : undefined;
 }
 
-interface PillActions {
-  readonly highlighted: boolean;
-  readonly onToggleHighlight: () => void;
-  /** Goes along with a link to the Pokémon tab. */
-  readonly onOpen: () => void;
+interface Highlight {
+  readonly on: boolean;
+  readonly onToggle: () => void;
 }
 
 interface TeamPillProps {
@@ -30,15 +28,18 @@ interface TeamPillProps {
   readonly types: readonly Type[];
   /** A made-up Pokémon has no picture. */
   readonly species: number | undefined;
-  /** For someone on the team, whose name is a heading; without, there is nothing to press. */
-  readonly actions?: PillActions | undefined;
+  /** Makes a button of the pill. */
+  readonly highlight?: Highlight | undefined;
+  /** Goes along with a link to the Pokémon tab at the end, which is only there with this. */
+  readonly onOpen?: (() => void) | undefined;
   readonly heading?: boolean;
   /** Beside the name. */
   readonly children?: ComponentChildren;
 }
 
 /** A Pokémon's name on the colours of its types, after its picture on a plain cap. */
-export function TeamPill({ name, types, species, actions, heading = false, children }: TeamPillProps): JSX.Element {
+export function TeamPill(props: TeamPillProps): JSX.Element {
+  const { name, types, species, highlight, onOpen, heading = false, children } = props;
   const [type1, type2] = types;
   const last = type2 ?? type1;
   const label = typeNames(types, '/');
@@ -63,25 +64,27 @@ export function TeamPill({ name, types, species, actions, heading = false, child
           />
         </div>
       </div>
-      {actions && (
+      {/* Over the whole pill, so that the heading stays just that. */}
+      {highlight && (
+        <button
+          type="button"
+          class={styles.highlight}
+          aria-label={`Highlight ${name}`}
+          aria-pressed={highlight.on}
+          title={label}
+          onClick={highlight.onToggle}
+        />
+      )}
+      {onOpen && (
         <>
-          {/* Over the whole pill, so that the heading stays just that. */}
-          <button
-            type="button"
-            class={styles.highlight}
-            aria-label={`Highlight ${name}`}
-            aria-pressed={actions.highlighted}
-            title={label}
-            onClick={actions.onToggleHighlight}
-          />
-          {art && <a class={styles.capLink} href="/" tabIndex={-1} aria-hidden="true" onClick={actions.onOpen} />}
+          {art && <a class={styles.capLink} href="/" tabIndex={-1} aria-hidden="true" onClick={onOpen} />}
           <a
             class={styles.open}
             href="/"
             aria-label={`See ${name} on the Pokémon tab`}
             title={`See ${name} on the Pokémon tab`}
             style={last && { color: TYPE_COLORS[last.name].text }}
-            onClick={actions.onOpen}
+            onClick={onOpen}
           >
             <svg viewBox="0 0 12 12" aria-hidden="true">
               <path d="M4 1.5L8.5 6L4 10.5" />

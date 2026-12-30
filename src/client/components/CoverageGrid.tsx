@@ -117,10 +117,6 @@ function miniKind({ covered, highlighted, filling }: CoverageSquare, highlightin
   return highlighting ? 'faded' : 'covered';
 }
 
-function countCommon(squares: readonly GridSquare[]): number {
-  return squares.filter((square) => square.common).length;
-}
-
 interface CoverageGridProps {
   readonly members: readonly GridMember[];
   /** Marks what this would change. */
@@ -179,8 +175,13 @@ export function CoverageGrid(props: CoverageGridProps): JSX.Element {
   }, [squares, swap, previewed, currentCutoffs]);
   const covered = squares.filter((square) => square.covered);
   const highlighted = squares.filter((square) => square.highlighted);
-  const rareCount = squares.length - countCommon(squares);
   const highlighting = members.some((member) => member.highlighted);
+  /** Highlighted ones are added to the same line, so that nothing moves for them. */
+  function countLine(name: string, isCommon: boolean): string {
+    const count = (list: readonly GridSquare[]): number => list.filter(({ common }) => common === isCommon).length;
+    const suffix = highlighting ? `, ${count(highlighted)} highlighted` : '';
+    return `${count(covered)} of ${count(squares)} ${name}${suffix}`;
+  }
   const kinds = useMemo(
     () => new Map(shown.map((square) => [pairingKey(square.types), miniKind(square, highlighting)] as const)),
     [shown, highlighting],
@@ -188,16 +189,20 @@ export function CoverageGrid(props: CoverageGridProps): JSX.Element {
   return (
     <div class={`${styles.coverage} ${styles.team}`}>
       <p class={styles.summary}>
-        <strong>{`Covers ${covered.length} of ${squares.length} type combinations${maxLevel === null ? '' : ` you'd meet by level ${maxLevel}`}.`}</strong>{' '}
-        {highlighting && <span>{`Highlighted: ${highlighted.length} (${countCommon(highlighted)} common).`}</span>}
+        <strong>{`Covers ${covered.length} of ${squares.length} type combinations${maxLevel === null ? '' : ` you'd meet by level ${maxLevel}`}.`}</strong>
       </p>
-      <p class={styles.breakdown}>{`${countCommon(covered)} of ${countCommon(squares)} common, ${covered.length - countCommon(covered)} of ${rareCount} rare.`}</p>
       <TypeGrid
         squares={shown}
         chosen={chosen}
         fadeOthers={highlighting}
         maxLevel={maxLevel}
         boxRef={gridRef}
+        unchosen={
+          <>
+            <p>{countLine('common', true)}</p>
+            <p>{countLine('rare', false)}</p>
+          </>
+        }
       />
       {mini && <MiniGrid grid={gridRef} kinds={kinds} />}
     </div>

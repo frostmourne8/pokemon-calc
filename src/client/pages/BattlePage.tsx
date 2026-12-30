@@ -1,217 +1,114 @@
 import type { JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { battleSummary } from '../../shared/battle';
-import { formatTimes } from '../../shared/format';
-import type { AttackReport, Ratio } from '../../shared/matchups';
-import type { Pokemon } from '../../shared/pokemon';
-import { MemberAttacks } from '../components/MemberAttacks';
-import { MemberChoice } from '../components/MemberChoice';
-import { PokemonPicker } from '../components/PokemonPicker';
-import { Prompt, ResultRow, Section } from '../components/Results';
-import { TeamRanking } from '../components/TeamRanking';
-import { TypePlate } from '../components/TypePlate';
+import { MAX_ATTACKS, pokemonTypes } from '../../shared/pokemon';
+import { AttackChoices } from '../components/AttackChoices';
+import { PokemonChooser } from '../components/PokemonChooser';
+import { Defences } from '../components/PokemonInfo';
+import { Prompt } from '../components/Results';
+import { SendOut } from '../components/SendOut';
+import { TeamPill } from '../components/TeamPill';
+import { TypeButtons } from '../components/TypeButtons';
+import { attackDetails } from '../pokedex/attacks';
+import { findPokemon } from '../pokedex/pokedex';
+import type { AttacksState } from '../pokedex/use-attacks';
 import { useAttacks } from '../pokedex/use-attacks';
-import type { AttackTrials } from '../state/attack-trials';
-import { useAttackTrials, withTrial } from '../state/attack-trials';
-import type { Pick, TeamMember } from '../state/picks';
+import { opponentOf } from '../state/battles';
+import type { Pick } from '../state/picks';
 import {
-  battleLeft,
-  battleMember,
   battleRight,
-  EMPTY_PICK,
+  chart,
+  currentPick,
+  extraAttacks,
   game,
-  pickToOpponent,
-  team,
+  memberLabel,
+  pickPokemon,
+  toggleAttack,
 } from '../state/picks';
-import { pickToPokemon } from '../state/pick-attacks';
 import styles from './BattlePage.module.css';
 import ui from './pages.module.css';
 
-function edgeWording(edge: Ratio): string {
-  if (edge === null) return 'Neither can damage the other';
-  if (edge === 1) return 'Even';
-  return edge > 1 ? 'You have the edge' : 'Opponent has the edge';
+interface SeenAttacksProps {
+  readonly pick: Pick;
+  readonly state: AttacksState;
+  readonly onChange: (pick: Pick) => void;
 }
 
-function edgeDetail(edge: Ratio): string | null {
-  if (edge === null || edge === 1) return null;
-  if (edge === Infinity) return "It can't damage you";
-  return edge === 0 ? "You can't damage it" : formatTimes(edge);
-}
-
-function Edge({ title, edge }: { readonly title: string; readonly edge: Ratio }): JSX.Element {
-  const detail = edgeDetail(edge);
+/** What the opponent turned out to have: real attacks, or types for one that is just those. */
+function SeenAttacks({ pick, state, onChange }: SeenAttacksProps): JSX.Element {
+  if (pick.species !== undefined) {
+    const details = state.attacks && attackDetails(state.attacks, pick.species);
+    return <AttackChoices pick={pick} onChange={onChange} state={state} details={details} seen />;
+  }
+  const current = currentPick(pick).pick;
   return (
-    <Section title={title}>
-      <p class={styles.edge}>
-        <strong>{edgeWording(edge)}</strong>
-        {detail !== null && <span>{detail}</span>}
-      </p>
-    </Section>
+    <TypeButtons
+      legend="Attacks it has used"
+      about="attacks it has used"
+      help={<p>It counts as having attacks of its own types. Choose any others you see it use, to count them too.</p>}
+      types={chart.value.types}
+      chosen={extraAttacks(current)}
+      omitted={[current.type1, current.type2].filter((name) => name !== null)}
+      full={current.attacks.length >= MAX_ATTACKS}
+      onToggle={(name) => {
+        onChange(toggleAttack(pick, name));
+      }}
+    />
   );
 }
 
-interface AttacksProps {
-  readonly title: string;
-  readonly used: AttackReport;
-  readonly any: AttackReport;
-  /** Whether "any" is limited to what a real Pokémon can learn. */
-  readonly learnt: boolean;
-}
-
-function Attacks({ title, used, any, learnt }: AttacksProps): JSX.Element {
-  const rows = [
-    { scope: 'used', heading: 'Used', report: used },
-    { scope: 'any type', heading: learnt ? 'Any it can learn' : 'Any type', report: any },
-  ];
-  return (
-    <Section title={title}>
-      {rows.map(({ scope, heading, report }) => (
-        <ResultRow
-          key={scope}
-          label={
-            <>
-              {heading} <strong class={styles.times}>{formatTimes(report.multiplier)}</strong>
-            </>
-          }
-          listLabel={`${title}, ${scope}`}
-          types={report.types}
-        />
-      ))}
-    </Section>
-  );
-}
-
-function BattleResults({
-  left,
-  right,
-}: {
-  readonly left: Pokemon;
-  readonly right: Pokemon;
-}): JSX.Element {
-  const summary = battleSummary(left, right);
-  const real = left.learnable !== undefined || right.learnable !== undefined;
-  return (
-    <div class={styles.results}>
-      <div>
-        <Edge title="With these attacks" edge={summary.usedEdge} />
-        <Edge title={real ? 'With any attack they can learn' : 'With any attack type'} edge={summary.edge} />
-      </div>
-      <div>
-        <Attacks
-          title="Your best attacks"
-          used={summary.bestUsed}
-          any={summary.best}
-          learnt={left.learnable !== undefined}
-        />
-        <Attacks
-          title="Their scariest attacks"
-          used={summary.scariestUsed}
-          any={summary.scariest}
-          learnt={right.learnable !== undefined}
-        />
-      </div>
-    </div>
-  );
-}
-
-/** Whether the custom entry is in use; without a team it is the only choice. */
-function usingCustom(): boolean {
-  return battleMember.value === 'custom' || team.value.length === 0;
-}
-
-function memberInBattle(): TeamMember | undefined {
-  const chosen = battleMember.value;
-  return typeof chosen === 'number' ? team.value[chosen] : undefined;
-}
-
-function yourPick(trials: AttackTrials): Pick {
-  if (usingCustom()) return battleLeft.value;
-  const member = memberInBattle();
-  return member ? withTrial(member, trials) : EMPTY_PICK;
-}
-
+/** This is in front of you: who to send out, with which attack. */
 export function BattlePage(): JSX.Element {
-  // Your Pokémon go by types until they are there.
-  useAttacks(game.value);
-  const trialState = useAttackTrials();
-  const { trials } = trialState;
-  const member = memberInBattle();
-  const pick = yourPick(trials);
-  const yours = pickToPokemon(pick);
-  const opponent = pickToOpponent(battleRight.value);
-  const detailsRef = useRef<HTMLDivElement>(null);
-  /** Counts picks made in the ranking, which sits below the details they change. */
-  const [rankingPicks, setRankingPicks] = useState(0);
+  // Everyone goes by types until these are there.
+  const attacks = useAttacks(game.value);
+  const pick = battleRight.value;
+  const { pick: current, problem } = currentPick(pick);
+  const opponent = opponentOf(pick);
 
-  useEffect(() => {
-    if (rankingPicks > 0) detailsRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [rankingPicks]);
+  function choose(next: Pick): void {
+    battleRight.value = next;
+  }
 
   return (
-    <div class={ui.workspace}>
+    <div class={styles.page}>
       <h1>Battle</h1>
-      <div class={`${styles.battle} ${ui.columns}`}>
-        <div class={`${styles.sides} ${ui.spread}`}>
-          <div class={`${styles.side} ${ui.column}`}>
-            <h2>Opponent</h2>
-            <PokemonPicker
+      <div class={styles.battle}>
+        <div class={styles.opponent}>
+          <div class={`${styles.who} ${ui.results}`}>
+            <PokemonChooser
               label="Opponent"
-              kind="opponent"
-              pick={battleRight.value}
-              onChange={(pick) => {
-                battleRight.value = pick;
+              species={pick.species}
+              onChooseEntry={(entry) => {
+                choose(pickPokemon(entry));
               }}
             />
           </div>
-          <div class={`${styles.side} ${ui.column}`}>
-            <h2>Your Pokémon</h2>
-            <TypePlate
-              pick={pick}
-              emptyText={usingCustom() ? 'No type yet' : 'Choose a Pokémon below'}
-            />
-            <MemberChoice
-              label="Battle with"
-              chosen={battleMember.value}
-              onChoose={(choice) => {
-                battleMember.value = choice;
-              }}
-            />
-            {member && <MemberAttacks member={member} state={trialState} />}
-            {usingCustom() && (
-              <PokemonPicker
-                label="Your Pokémon"
-                showPlate={false}
-                pick={battleLeft.value}
-                onChange={(next) => {
-                  battleLeft.value = next;
-                }}
+          {opponent && (
+            <div class={`${styles.about} ${ui.results}`}>
+              <TeamPill
+                name={
+                  (pick.species === undefined ? undefined : findPokemon(pick.species, game.value)?.name) ??
+                  memberLabel(current)
+                }
+                types={pokemonTypes(opponent)}
+                species={pick.species}
               />
-            )}
+              <Defences pokemon={opponent} />
+            </div>
+          )}
+        </div>
+        {opponent ? (
+          <>
+            <div class={`${styles.send} ${ui.results}`}>
+              <SendOut pick={pick} opponent={opponent} />
+            </div>
+            <div class={`${styles.seen} ${ui.results}`}>
+              <SeenAttacks key={pick.species} pick={pick} state={attacks} onChange={choose} />
+            </div>
+          </>
+        ) : (
+          <div class={`${styles.send} ${styles.waiting} ${ui.results}`}>
+            <Prompt>{problem ?? 'Choose the Pokémon you are up against to see who to send out'}</Prompt>
           </div>
-        </div>
-        <div class={`${styles.panels} ${ui.column}`}>
-          {yours && opponent ? (
-            <div ref={detailsRef} class={`${ui.results} ${styles.details}`}>
-              <BattleResults left={yours} right={opponent} />
-            </div>
-          ) : (
-            <div class={ui.results}>
-              <Prompt>Choose both Pokémon to see how they match up</Prompt>
-            </div>
-          )}
-          {opponent && team.value.some(({ type1 }) => type1 !== null) && (
-            <div class={ui.results}>
-              <TeamRanking
-                opponent={opponent}
-                trials={trials}
-                onChoose={() => {
-                  setRankingPicks((count) => count + 1);
-                }}
-              />
-            </div>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

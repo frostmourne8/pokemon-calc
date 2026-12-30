@@ -14,7 +14,8 @@
   height: 6rem;
   overflow: hidden;
   border-radius: var(--radius-l);
-  background: var(--surface);
+  /* Panels set this, since the cap would be lost on their own colour. */
+  background: var(--cap-color, var(--surface));
 }
 
 /* Plain, since the colours of the types are often those of the Pokémon. */

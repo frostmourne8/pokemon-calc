@@ -4,7 +4,6 @@ import type { Pick } from './picks';
 import { pickToPokemon } from './pick-attacks';
 import {
   addToTeam,
-  battleMember,
   EMPTY_PICK,
   pokemonMember,
   removeTeamMember,
@@ -12,28 +11,11 @@ import {
   resetPicks,
   team,
   toggleAttack,
-  toggleType,
 } from './picks';
 
-const typed = (...names: readonly TypeName[]): Pick => names.reduce(toggleType, EMPTY_PICK);
+const typed = (...names: readonly TypeName[]): Pick => ({ ...EMPTY_PICK, type1: names[0] ?? null, type2: names[1] ?? null });
 
 beforeEach(resetPicks);
-
-describe('toggleType', () => {
-  it('fills the first slot, then the second; a third is ignored', () => {
-    expect(typed('Fir')).toMatchObject({ type1: 'Fir', type2: null });
-    expect(typed('Fir', 'Fly')).toMatchObject({ type1: 'Fir', type2: 'Fly' });
-    expect(typed('Fir', 'Fly', 'Wat')).toMatchObject({ type1: 'Fir', type2: 'Fly' });
-  });
-
-  it('promotes the second type when the first is removed', () => {
-    expect(typed('Fir', 'Fly', 'Fir')).toMatchObject({ type1: 'Fly', type2: null });
-  });
-
-  it('removes the second type', () => {
-    expect(typed('Fir', 'Fly', 'Fly')).toMatchObject({ type1: 'Fir', type2: null });
-  });
-});
 
 describe('toggleAttack', () => {
   const four = (['Wat', 'Gra', 'Ele', 'Ice'] as const).reduce(toggleAttack, typed('Fir'));
@@ -79,40 +61,6 @@ describe('team', () => {
     });
     removeTeamMember(1);
     expect(team.value.map((p) => p.type1)).toEqual(['Fir', 'Gra']);
-  });
-});
-
-describe('the team member in battle', () => {
-  beforeEach(() => {
-    resetPicks();
-    team.value = [typed('Fir'), typed('Wat'), typed('Gra')];
-  });
-
-  it('stays the same Pokémon when an earlier one is removed', () => {
-    battleMember.value = 2;
-    removeTeamMember(0);
-    expect(battleMember.value).toBe(1);
-    removeTeamMember(1);
-    expect(battleMember.value).toBeNull();
-  });
-
-  it('is unaffected by removing a later one', () => {
-    battleMember.value = 0;
-    removeTeamMember(2);
-    expect(battleMember.value).toBe(0);
-  });
-
-  it('stays the custom entry when a member is removed', () => {
-    battleMember.value = 'custom';
-    removeTeamMember(0);
-    expect(battleMember.value).toBe('custom');
-  });
-
-  it('is cleared when the whole team is replaced', () => {
-    battleMember.value = 1;
-    replaceTeam([typed('Ice'), typed('Bug')]);
-    expect(battleMember.value).toBeNull();
-    expect(team.value).toHaveLength(2);
   });
 });
 

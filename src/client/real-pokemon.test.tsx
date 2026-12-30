@@ -8,10 +8,10 @@ import { BattlePage } from './pages/BattlePage';
 import { ChartPage } from './pages/ChartPage';
 import { PokemonPage } from './pages/PokemonPage';
 import { TeamPage } from './pages/TeamPage';
-import { makeCustom } from './test-support';
+import { findByName, findByType } from './test-support';
 import { attackDetails, loadAttacks } from './pokedex/attacks';
 import { gameAttacks } from './state/pick-attacks';
-import { inFamilies, pokedexFor, withTypes } from './pokedex/pokedex';
+import { inFamilies, pokedexFor } from './pokedex/pokedex';
 import {
   game,
   battleRight,
@@ -84,9 +84,8 @@ describe('searching by name', () => {
 
 describe('matching Pokémon', () => {
   it('lists families with the chosen types, and chooses one', () => {
-    pokemonPick.value = { type1: 'Gro', type2: 'Dra', attacks: [] };
     render(<PokemonPage />);
-    fireEvent.click(button('Edit custom Pokémon'));
+    findByType('Ground', 'Dragon');
     const panel = screen.getByRole('region', { name: 'Pokémon with these types' });
     const row = within(panel)
       .getAllByRole('listitem')
@@ -96,14 +95,13 @@ describe('matching Pokémon', () => {
     expect(pokemonPick.value).toEqual(GARCHOMP);
   });
 
-  it('shows only those with the types, each with the rest of its line tucked away', () => {
-    pokemonPick.value = { type1: 'Gra', type2: null, attacks: [] };
+  it('shows those with the type, each with the rest of its line tucked away', () => {
     render(<PokemonPage />);
-    fireEvent.click(button('Edit custom Pokémon'));
+    findByType('Grass');
     const panel = within(screen.getByRole('region', { name: 'Pokémon with these types' }));
     const names = (): readonly string[] =>
       panel.getAllByRole('button', { name: /^Choose / }).map((one) => (one.getAttribute('aria-label') ?? '').slice(7));
-    const grass = withTypes(pokedexFor(game.value), ['Gra']).map(({ name }) => name);
+    const grass = pokedexFor(game.value).filter(({ types }) => types.includes('Gra')).map(({ name }) => name);
     expect(names().toSorted()).toEqual(grass.toSorted());
     expect(names()).toContain('Leafeon');
     fireEvent.click(panel.getByRole('button', { name: "The rest of Leafeon's line" }));
@@ -117,18 +115,10 @@ describe('matching Pokémon', () => {
     team.value = [{ type1: 'Gro', type2: 'Dra', attacks: [] }];
     pokemonMember.value = 0;
     render(<PokemonPage />);
-    fireEvent.click(button('Edit custom Pokémon'));
+    findByType('Ground', 'Dragon');
     fireEvent.click(button('Choose Garchomp'));
     expect(team.value[0]?.species).toBeUndefined();
     expect([pokemonMember.value, pokemonPick.value]).toEqual(['custom', GARCHOMP]);
-  });
-
-  it('says when there are none', () => {
-    chosenGame.value = mainGameOf(1);
-    pokemonPick.value = { type1: 'Gro', type2: 'Fir', attacks: [] };
-    render(<PokemonPage />);
-    fireEvent.click(button('Edit custom Pokémon'));
-    expect(screen.getByText('No Pokémon in Gen 1 has exactly these types.')).toBeTruthy();
   });
 });
 
@@ -755,12 +745,12 @@ describe('game', () => {
       within(screen.getByRole('list', { name: 'Team members' })).queryAllByRole('heading').length;
     const add = (): void => {
       fireEvent.click(button('Add Pokémon'));
-      makeCustom('Fire');
+      findByName(chosenGame.value.id === 'sword-shield' ? 'Lucario' : 'Garchomp');
       fireEvent.click(button('Add to team'));
     };
     add();
-    fireEvent.click(button('Edit Pokémon 1'));
-    expect(button('Done with Pokémon 1')).toBeTruthy();
+    fireEvent.click(button('Edit Garchomp'));
+    expect(button('Done with Garchomp')).toBeTruthy();
     choose('sword-shield');
     expect(members()).toBe(0);
     add();
@@ -769,7 +759,7 @@ describe('game', () => {
     fireEvent.click(button('Add Pokémon'));
     choose('scarlet-violet');
     expect(members()).toBe(1);
-    expect(button('Edit Pokémon 1')).toBeTruthy();
+    expect(button('Edit Garchomp')).toBeTruthy();
   });
 
   it('suggests nobody from other games of the generation', () => {
@@ -815,7 +805,7 @@ describe('game', () => {
     pokemonPick.value = { type1: 'Fir', type2: null, attacks: [] };
     render(<PokemonPage />);
     expect(within(screen.getByRole('grid')).getAllByRole('columnheader')).toHaveLength(15);
-    fireEvent.click(button('Edit custom Pokémon'));
+    fireEvent.click(button('Find by type'));
     expect(buttonsIn('Types')).not.toContain('Steel');
   });
 

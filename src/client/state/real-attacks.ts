@@ -48,29 +48,31 @@ function readiness({ sections }: AttackDetails, taught: Taught): (learned: Learn
 interface Usable {
   readonly type: TypeName;
   readonly name: string;
-  /** Its power for each turn it takes, with the stat that it goes by. */
+  /** See `strengthOf`. */
   readonly strength: number;
   /** Whether it can be there to start with. */
   readonly ready: boolean;
   readonly beyond: boolean;
 }
 
+/** Its power for each turn it takes, with the stat that it goes by. */
+export function strengthOf({ name, kind, power }: Attack, { stats }: AttackDetails): number {
+  const labels = kind === 'physical' ? ['Attack'] : ['Sp. Atk', 'Special'];
+  const stat = stats.find(({ label }) => labels.includes(label))?.value ?? 1;
+  return ((power ?? 0) / (takesTwoTurns(name) ? 2 : 1)) * stat;
+}
+
 /** Each way to have an attack that counts, soonest first. */
 function usableAttacks(pick: Pick, details: AttackDetails, taught: Taught = byDefault): readonly Usable[] {
-  const { sections, stats } = details;
+  const { sections } = details;
   const isReady = readiness(details, taught);
   const choices = new Set(attackChoices(pick).map(({ name }) => name));
-  const statOf = (...labels: readonly string[]): number =>
-    stats.find(({ label }) => labels.includes(label))?.value ?? 1;
-  const physical = statOf('Attack');
-  const special = statOf('Sp. Atk', 'Special');
   return sections.flatMap(({ attacks }) =>
     attacks.flatMap((learned) => {
       const { attack } = learned;
-      const { type, name, kind, power } = attack;
+      const { type, name } = attack;
       if (type === null || !choices.has(type) || !countsByType(attack)) return [];
-      const perTurn = (power ?? 0) / (takesTwoTurns(name) ? 2 : 1);
-      const strength = perTurn * (kind === 'physical' ? physical : special);
+      const strength = strengthOf(attack, details);
       // Below all others, even those whose power varies, but still in order.
       return [
         {

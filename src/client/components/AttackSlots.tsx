@@ -60,18 +60,33 @@ function Slot({ type, own, children, onRemove, name = type?.label ?? '', about }
   );
 }
 
+interface SlotListProps {
+  readonly label: string;
+  /** What to say in those left over. */
+  readonly free: string;
+  readonly children: readonly JSX.Element[];
+}
+
 /** Fills up the list to four. */
+function SlotList({ label, free, children }: SlotListProps): JSX.Element {
+  return (
+    <ul class={styles.slots} aria-label={label}>
+      {children}
+      {Array.from({ length: MAX_ATTACKS - children.length }, (_, index) => (
+        <li key={`free ${index}`} class={`${styles.slot} ${styles.empty}`}>
+          {free}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Slots({ children }: { readonly children: readonly JSX.Element[] }): JSX.Element {
   return (
     <Section title="Attacks used">
-      <ul class={styles.slots} aria-label="Attacks used">
+      <SlotList label="Attacks used" free="Free">
         {children}
-        {Array.from({ length: MAX_ATTACKS - children.length }, (_, index) => (
-          <li key={`free ${index}`} class={`${styles.slot} ${styles.empty}`}>
-            Free
-          </li>
-        ))}
-      </ul>
+      </SlotList>
     </Section>
   );
 }
@@ -81,31 +96,40 @@ interface RealSlotsProps extends AttackSlotsProps {
   readonly moveset: Moveset;
 }
 
-function RealSlots({ pick, details, moveset, onChange }: RealSlotsProps): JSX.Element {
+function realSlots({ pick, details, moveset, onChange }: RealSlotsProps): readonly JSX.Element[] {
   const known = new Map(
     details.sections.flatMap(({ attacks }) => attacks.map(({ attack }) => [attack.name, attack] as const)),
   );
+  return moveset.map(({ type, name }, index) => {
+    const attack = name === null ? undefined : known.get(name);
+    return (
+      <Slot
+        key={index}
+        type={type && toType(type)}
+        own={type === pick.type1 || type === pick.type2}
+        name={name ?? undefined}
+        about={attack?.about}
+        onRemove={() => {
+          onChange(removeMove(pick, index));
+        }}
+      >
+        <span class={styles.move}>{name}</span>
+        {attack && <span class={styles.power}>{powerText(attack)}</span>}
+      </Slot>
+    );
+  });
+}
+
+interface SeenSlotsProps extends AttackSlotsProps {
+  readonly details: AttackDetails;
+}
+
+/** The attacks that an opponent has used so far. */
+export function SeenSlots({ pick, details, onChange }: SeenSlotsProps): JSX.Element {
   return (
-    <Slots>
-      {moveset.map(({ type, name }, index) => {
-        const attack = name === null ? undefined : known.get(name);
-        return (
-          <Slot
-            key={index}
-            type={type && toType(type)}
-            own={type === pick.type1 || type === pick.type2}
-            name={name ?? undefined}
-            about={attack?.about}
-            onRemove={() => {
-              onChange(removeMove(pick, index));
-            }}
-          >
-            <span class={styles.move}>{name}</span>
-            {attack && <span class={styles.power}>{powerText(attack)}</span>}
-          </Slot>
-        );
-      })}
-    </Slots>
+    <SlotList label="Used so far" free="Not seen yet">
+      {realSlots({ pick, details, moveset: pick.moveset ?? [], onChange })}
+    </SlotList>
   );
 }
 
@@ -113,7 +137,7 @@ function RealSlots({ pick, details, moveset, onChange }: RealSlotsProps): JSX.El
 export function AttackSlots({ pick, details, onChange }: AttackSlotsProps): JSX.Element {
   const current = currentPick(pick).pick;
   if (details && current.moveset) {
-    return <RealSlots pick={current} details={details} moveset={current.moveset} onChange={onChange} />;
+    return <Slots>{realSlots({ pick: current, details, moveset: current.moveset, onChange })}</Slots>;
   }
   const extras = extraAttacks(current);
   const used = pickToPokemon(pick)?.attacks ?? [];

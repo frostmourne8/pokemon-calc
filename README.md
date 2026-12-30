@@ -49,10 +49,9 @@ screen** in the browser menu.
 - **Good at** and **Bad below**, also in the settings, set what counts as a good or bad matchup on every
   tab, half a step at a time.
 - **Search by name** fills in a Pokémon's types and name and offers only the attack types it can learn.
-  Change its types by hand to go back to a custom entry.
-- The **Pokémon** tab is all about one Pokémon. Choose one from your team, by name, or with **Make a custom
-  Pokémon**, which takes the place of the results until you are done: pick types there to find the real
-  Pokémon that have exactly those, or go on with the types and attack types themselves. A panel says who it is: types,
+  **Find by type**, beside it on every tab, lists the game's Pokémon that have one or two types you pick; types that
+  no Pokémon has together can't be picked.
+- The **Pokémon** tab is all about one Pokémon. Choose one from your team, by name, or by type. A panel says who it is: types,
   what kind of Pokémon, art, how soon you can have it, defences and base stats. Beside it is the grid, with the four attacks it goes by and
   every common type combination it is good or bad against. Choose one to see it in the grid.
 - Below the grid is every attack it can learn in the chosen game, with the type, power, whether that goes by
@@ -119,8 +118,7 @@ screen** in the browser menu.
   No filter applies to them.
   Where games with different starters are listed together, each has a row. Who they are is kept by hand in
   `src/client/pokedex/starters.ts`, because the data doesn't say; a new game has to be added there.
-- **Add Pokémon** on the Team tab takes the place of the team while you choose one, by name or with **Make a custom
-  Pokémon**, and then its attacks. The grid marks what it would fill. **Edit** changes a member's attacks and its
+- **Add Pokémon** on the Team tab takes the place of the team while you choose one, by name or by type, and then its attacks. The grid marks what it would fill. **Edit** changes a member's attacks and its
   optional name, and saves as you go; for another Pokémon, remove the member and add the new one. The numbers beside
   attacks in both are the squares the whole team would gain. **Remove** asks first.
 - While the Team tab's grid is scrolled out of view, a small copy of it stays in the corner. Press it to go to the grid.
@@ -172,11 +170,14 @@ pnpm calc team Fir Wat/Gro
 - The Pokémon tab's grid applies the same cutoffs to every type combination. Green is good and red is
   bad. Two arrowheads up mark very good and two down very bad: more than twice as far as the cutoff, so above 6 or below 0.25
   by default.
-- On the Battle tab, an opponent's own types always count as attacks, plus any extra ones you add.
+- On the Battle tab, choose who you are up against, by name or by types, to see who on your team to send
+  out, and which attack to use. The opponent counts as having attacks of its own types,
+  plus those you mark as used, which **Find an attack** looks up by name; once a real one has used four, only those count. "Maybe" marks worse ones that
+  it could have learned by leveling up. Attacks go by how well their type works, and only then by power.
   Your team is ranked by damage dealt compared with damage taken, then by damage dealt. When
   neither can damage the other, that ranks just below even.
-- Attacks you try on a team member, there or on the Pokémon tab, last until you leave the tab, and
-  change the saved team only if you press **Save to team** there, or **Update** on the Pokémon tab.
+- Attacks you try on a team member on the Pokémon tab last until you leave the tab, and change the saved
+  team only if you press **Update**.
 - Coverage counts every enemy of one or two types. A team covers one if any member has a good matchup
   against it at the current cutoff. The enemy attacks with whichever of its own types hurts more.
 - In the web app, type combinations that no Pokémon in the chosen game has aren't counted: 113
@@ -187,8 +188,8 @@ pnpm calc team Fir Wat/Gro
 ## Layout and checks
 
 - `src/shared`: calculations. `src/cli`: commands. `src/client`: the Preact app.
-- Windows at least 88rem wide and 40rem tall show each tab as three columns that scroll on their own.
-  The Pokémon tab is one page that scrolls instead.
+- Windows at least 88rem wide and 40rem tall show the Team tab as three columns that scroll on their own.
+  The Pokémon and Battle tabs are pages that scroll as one instead.
   The columns are in `src/client/pages/pages.module.css`; other files repeat the same condition.
 - `pnpm lint`, `pnpm typecheck` and `pnpm test` check the code.
 - `pnpm test:e2e` runs the app in a real browser (Microsoft Edge locally) at phone, tablet,

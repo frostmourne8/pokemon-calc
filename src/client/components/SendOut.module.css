@@ -1,0 +1,73 @@
+/* Enough to tell whose attacks are whose. */
+/* Beside each other where there is room, so that a whole team fits on the screen. */
+.rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: 2rem;
+  margin: 0;
+  padding: var(--space-2) var(--space-2) var(--space-2);
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+/* Quiet, since each also says its grade in words. */
+.row::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--space-2));
+  z-index: -1;
+  border-radius: calc(var(--radius-l) + var(--space-2));
+  background: color-mix(in srgb, var(--tint, transparent) 16%, transparent);
+  pointer-events: none;
+}
+
+.row[data-grade='good'],
+.row[data-grade='very-good'] {
+  --tint: var(--covered);
+}
+
+.row[data-grade='bad'],
+.row[data-grade='very-bad'] {
+  --tint: var(--danger);
+}
+
+/* In the colour of the text around it, whatever type that is on. */
+.verdict {
+  display: grid;
+  justify-items: end;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.verdict strong {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.verdict small::first-letter {
+  text-transform: uppercase;
+}
+
+.verdict small {
+  font-size: 0.875rem;
+}
+
+/* Under the name. */
+@container (max-width: 22.5rem) {
+  .verdict {
+    justify-items: start;
+    line-height: 1.1;
+  }
+
+  .verdict strong {
+    font-size: 1.25rem;
+  }
+}

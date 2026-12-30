@@ -3,8 +3,8 @@ import { gameWithoutIt } from '../../shared/games';
 import type { LineCard } from '../pokedex/line-groups';
 import type { DexEntry } from '../pokedex/pokedex';
 import { inFamilies, pokedexFor, withTypes } from '../pokedex/pokedex';
-import type { Pick } from '../state/picks';
-import { currentPick, game } from '../state/picks';
+import type { TypeName } from '../../shared/types';
+import { game } from '../state/picks';
 import { Help } from './Help';
 import { LINE_CARDS_ROOM, LineCards } from './LineCards';
 import styles from './MatchingPokemon.module.css';
@@ -12,7 +12,9 @@ import { MemberButton } from './PokemonFamilies';
 import { Section } from './Results';
 
 interface MatchingPokemonProps {
-  readonly pick: Pick;
+  readonly types: readonly TypeName[];
+  /** The one shown already, if any. */
+  readonly species?: number | undefined;
   readonly onChoose: (entry: DexEntry) => void;
 }
 
@@ -31,13 +33,14 @@ function cardOf(line: readonly DexEntry[], matching: ReadonlySet<DexEntry>): rea
   ];
 }
 
-/** Real Pokémon with exactly the types of the pick, by evolution line. */
-export function MatchingPokemon({ pick, onChoose }: MatchingPokemonProps): JSX.Element {
-  const { type1, type2, species } = currentPick(pick).pick;
-  const types = [type1, type2].filter((type) => type !== null);
+/** The Pokémon of the game that have these types, by evolution line; those with no other come first. */
+export function MatchingPokemon({ types, species, onChoose }: MatchingPokemonProps): JSX.Element {
   const entries = pokedexFor(game.value);
-  const matching = new Set(withTypes(entries, types));
-  const cards = inFamilies(entries).flatMap((line) => cardOf(line, matching));
+  const exact = new Set(withTypes(entries, types));
+  const matching = new Set(entries.filter((entry) => types.every((type) => entry.types.includes(type))));
+  const cards = inFamilies(entries)
+    .flatMap((line) => cardOf(line, matching))
+    .toSorted((a, b) => Number(b.members.some((one) => exact.has(one))) - Number(a.members.some((one) => exact.has(one))));
 
   function renderBox(entry: DexEntry): JSX.Element {
     return (
@@ -67,7 +70,7 @@ export function MatchingPokemon({ pick, onChoose }: MatchingPokemonProps): JSX.E
       }
     >
       {cards.length === 0 ? (
-        <p>{`No Pokémon in ${gameWithoutIt(game.value)} has exactly these types.`}</p>
+        <p>{`No Pokémon in ${gameWithoutIt(game.value)} has these types.`}</p>
       ) : (
         <>
           <p>{`${matching.size} in ${game.value.name}`}</p>

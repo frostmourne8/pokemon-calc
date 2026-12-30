@@ -68,31 +68,46 @@ function typeNames(types: readonly Type[]): string {
   return types.map((type) => type.label).join('/');
 }
 
+interface RarityProps {
+  readonly square: GridSquare;
+  readonly maxLevel: number | null;
+}
+
 /** How common the combination is, with the number behind it. */
-function rarity({ types, common }: GridSquare, maxLevel: number | null): string {
+function Rarity({ square: { types, common }, maxLevel }: RarityProps): JSX.Element {
   const lines = linesWith(types.map(({ name }) => name), game.value, maxLevel);
-  return `${common ? 'Common' : 'Rare'}: ${lines} evolution ${lines === 1 ? 'line' : 'lines'}`;
+  return (
+    <span class={styles.rarity}>
+      {`${common ? 'Common' : 'Rare'}: ${lines} `}
+      <span class={styles.long}>evolution </span>
+      {lines === 1 ? 'line' : 'lines'}
+    </span>
+  );
 }
 
 interface DetailsProps {
   readonly square: GridSquare | undefined;
   readonly maxLevel: number | null;
+  readonly unchosen: ComponentChildren;
 }
 
-function Details({ square, maxLevel }: DetailsProps): JSX.Element {
+function Details({ square, maxLevel, unchosen }: DetailsProps): JSX.Element {
   return (
-    <div class={styles.details} role="status">
-      {square && (
-        <>
-          <span class={styles.chips}>
-            {square.types.map((type) => (
-              <TypeChip key={type.name} type={type} />
-            ))}
-          </span>
-          <span>{square.details}</span>
-          <span class={styles.rarity}>{rarity(square, maxLevel)}</span>
-        </>
-      )}
+    <div class={unchosen === undefined ? `${styles.details} ${styles.empty}` : styles.details}>
+      <div role="status">
+        {square && (
+          <>
+            <p class={styles.which}>
+              {square.types.map((type) => (
+                <TypeChip key={type.name} type={type} />
+              ))}
+              <Rarity square={square} maxLevel={maxLevel} />
+            </p>
+            <p>{square.details}</p>
+          </>
+        )}
+      </div>
+      {!square && unchosen}
     </div>
   );
 }
@@ -108,6 +123,8 @@ interface TypeGridProps {
   readonly fadeOthers?: boolean;
   /** The squares are for what is met by this level; null for any. */
   readonly maxLevel?: number | null;
+  /** Two lines at most, in the place of the details while no square is chosen. */
+  readonly unchosen?: ComponentChildren;
   /** For the box around the table. */
   readonly boxRef?: RefObject<HTMLDivElement | null>;
 }
@@ -116,7 +133,7 @@ const NO_BLANKS: readonly GridBlank[] = [];
 
 /** A square for each one- and two-type enemy given; single types run down the diagonal. */
 export function TypeGrid(props: TypeGridProps): JSX.Element {
-  const { squares, blanks = NO_BLANKS, chosen, fadeOthers = false, maxLevel = null, boxRef } = props;
+  const { squares, blanks = NO_BLANKS, chosen, fadeOthers = false, maxLevel = null, boxRef, unchosen } = props;
   const { types } = chart.value;
   const last = types.length - 1;
   const [focused, setFocusable] = useState<Position>({ row: 0, column: 0 });
@@ -235,6 +252,7 @@ export function TypeGrid(props: TypeGridProps): JSX.Element {
       <Details
         square={chosenKey === null ? undefined : byKey.get(chosenKey)}
         maxLevel={maxLevel}
+        unchosen={unchosen}
       />
     </>
   );

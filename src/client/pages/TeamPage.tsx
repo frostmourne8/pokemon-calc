@@ -234,7 +234,8 @@ function Member(props: MemberProps): JSX.Element {
           types={pokemon ? pokemonTypes(pokemon) : []}
           species={pick.species}
           heading
-          actions={pokemon ? { highlighted, onToggleHighlight, onOpen: open } : undefined}
+          highlight={pokemon ? { on: highlighted, onToggle: onToggleHighlight } : undefined}
+          onOpen={pokemon ? open : undefined}
         >
           {removing ? (
             <span class={styles.asking} role="status">

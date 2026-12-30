@@ -59,16 +59,26 @@ for (const width of [1440, 1920]) {
       expect(attacks?.x).toBeLessThan((above?.x ?? 0) + 1);
     });
 
-    test('shows both sides of a battle beside the result', async ({ page }) => {
+    test('shows the opponent, what it has used and who to send out side by side, as tall as each other', async ({ page }) => {
       await page.goto('/battle');
-      const sides = ['Opponent', 'Your Pokémon'].map((name) =>
-        page.getByRole('group', { name, exact: true }),
-      );
-      for (const side of sides) {
-        await side.getByRole('group', { name: 'Types' }).getByRole('button', { name: 'Fire' }).click();
-      }
-      await expectSideBySide(page, [...sides, page.getByRole('region', { name: 'With these attacks' })]);
-      await expectPageFits(page);
+      const bottomOf = (panel: Locator): Promise<number> => panel.evaluate((one) => Math.round(one.getBoundingClientRect().bottom));
+      const who = page.getByRole('group', { name: 'Opponent' }).locator('..');
+      expect(await bottomOf(who)).toBe(await bottomOf(page.getByText(/^Choose the Pokémon you are up against/).locator('..')));
+      await page.getByRole('combobox', { name: 'Search by name' }).fill('Gyarados');
+      await page.getByRole('option', { name: 'Gyarados' }).first().click();
+      const regions = ['Defences', 'Attacks it has used', 'Who to send out'].map((name) => page.getByRole('region', { name }));
+      const list = page.locator('summary', { hasText: 'By leveling up' });
+      await expect(list).toBeVisible();
+      await expectSideBySide(page, regions);
+      /** Where the panels around them end. */
+      const ends = (): Promise<readonly number[]> =>
+        Promise.all(regions.map((one) => bottomOf(one.locator('..'))));
+      const [end = 0, ...others] = await ends();
+      expect(others).toEqual([end, end]);
+      await list.click();
+      const [left, middle, right] = await ends();
+      expect([left, right]).toEqual([end, end]);
+      expect(middle).toBeGreaterThan(end);
     });
   });
 }

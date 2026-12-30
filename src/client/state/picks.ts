@@ -20,7 +20,8 @@ export interface Pick {
   readonly type2: TypeName | null;
   readonly attacks: readonly TypeName[];
   /**
-   * The number of the real Pokémon this is; missing for a custom entry. Its types then come from the
+   * The number of the real Pokémon this is; missing for one made up from types, as
+   * older saves have. Its types then come from the
    * Pokédex, because they can differ between games.
    */
   readonly species?: number;
@@ -84,14 +85,10 @@ export const joiningMember: Signal<TeamMember | null> = signal<TeamMember | null
 export const coveragePairing: ReadonlySignal<Pokemon | undefined> = computed(() =>
   pairings.value.find((pairing) => pairingKey(pokemonTypes(pairing)) === coverageSquare.value),
 );
-export const battleLeft: Signal<Pick> = signal<Pick>(EMPTY_PICK);
-/** A team position, the custom entry (`battleLeft`), or null while nothing has been chosen. */
-export type BattleMember = number | 'custom' | null;
-
-export const battleMember: Signal<BattleMember> = signal<BattleMember>(null);
 /** Which of yours the Pokémon tab shows; the custom entry there is `pokemonPick`. */
 export type ShownMember = number | 'custom';
 export const pokemonMember: Signal<ShownMember> = signal<ShownMember>('custom');
+/** The opponent in a battle. */
 export const battleRight: Signal<Pick> = signal<Pick>(EMPTY_PICK);
 /** The team for the chosen game. */
 export const team: Signal<readonly TeamMember[]> = signal<readonly TeamMember[]>([]);
@@ -110,17 +107,6 @@ export const shownMember: ReadonlySignal<ShownMember> = computed(() => {
   const place = team.value.findIndex((member) => member.species === species);
   return place === -1 ? 'custom' : place;
 });
-
-/** Changing the types by hand makes a real Pokémon a custom entry. */
-export function toggleType(pick: Pick, name: TypeName): Pick {
-  const { type1, type2 } = pick;
-  // Attacks of its old types were there because of those.
-  const attacks = pick.moveset ? extraAttacks(pick) : pick.attacks;
-  if (type1 === name) return { type1: type2, type2: null, attacks };
-  if (type2 === name) return { type1, type2: null, attacks };
-  if (type1 === null) return { type1: name, type2: null, attacks };
-  return { type1, type2: type2 ?? name, attacks };
-}
 
 /** A real Pokémon, before any attacks are chosen for it. */
 export function pickPokemon({ id, types }: DexEntry): Pick {
@@ -325,24 +311,22 @@ export function updateTeamMember(index: number, next: TeamMember): void {
   team.value = team.value.map((member, i) => (i === index ? next : member));
 }
 
-/** Where a chosen member is after one is removed; `fallback` when it was the one removed. */
-function afterRemoval<T extends string | null>(chosen: number | T, removed: number, fallback: T): number | T {
-  if (typeof chosen !== 'number' || chosen < removed) return chosen;
-  return chosen === removed ? fallback : chosen - 1;
+/** Where a chosen member is after one is removed, which may be that one. */
+function afterRemoval(chosen: ShownMember, removed: number): ShownMember {
+  if (chosen === 'custom' || chosen < removed) return chosen;
+  return chosen === removed ? 'custom' : chosen - 1;
 }
 
 export function removeTeamMember(index: number): void {
   batch(() => {
     team.value = team.value.filter((_, i) => i !== index);
-    battleMember.value = afterRemoval<'custom' | null>(battleMember.value, index, null);
-    pokemonMember.value = afterRemoval<'custom'>(pokemonMember.value, index, 'custom');
+    pokemonMember.value = afterRemoval(pokemonMember.value, index);
   });
 }
 
 export function replaceTeam(next: readonly TeamMember[]): void {
   batch(() => {
     team.value = next;
-    battleMember.value = null;
     pokemonMember.value = 'custom';
   });
 }
@@ -357,13 +341,11 @@ export function allTeams(): TeamsByGame {
 export function chooseGame(next: Game): void {
   const { id } = chosenGame.value;
   if (next.id === id) return;
-  const inBattle = battleMember.value;
   batch(() => {
     const { [next.id]: nextTeam = [], ...rest } = otherTeams.value;
     otherTeams.value = team.value.length === 0 ? rest : { ...rest, [id]: team.value };
     chosenGame.value = next;
     replaceTeam(nextTeam);
-    if (inBattle === 'custom') battleMember.value = inBattle;
     previewedMember.value = null;
   });
 }
@@ -380,8 +362,6 @@ export function resetPicks(): void {
     chosenMaxLevel.value = null;
     coverageSquare.value = null;
     previewedMember.value = null;
-    battleLeft.value = EMPTY_PICK;
-    battleMember.value = null;
     battleRight.value = EMPTY_PICK;
     team.value = [];
     otherTeams.value = {};

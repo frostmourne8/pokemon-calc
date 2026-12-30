@@ -45,12 +45,14 @@ const TEAM = [['Fire', 'Flying'], ['Water', 'Ground'], ['Electric', 'Steel'], ['
 
 test('choosing types, attacks, cutoffs and squares moves nothing on the Pokémon tab', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Make a custom Pokémon' }).click();
-  // Where everything is stacked, the plate comes after the Pokémon with these types.
+  // Those that match are listed between the types and what was there already.
+  const below = 'div:has(> div > [aria-label="Choose a Pokémon"]) > :not(:has([aria-label="Choose a Pokémon"]))';
+  await page.getByRole('button', { name: 'Find by type' }).click();
+  await clickAll(page, page, 'Types', ['Dragon', 'Flying', 'Flying', 'Ground', 'Dragon', 'Ghost'], below);
+  await page.getByRole('button', { name: 'Find by type' }).click();
+  await addCustom(page, ['Rock', 'Ghost']);
+  await page.getByRole('group', { name: 'Your team' }).getByRole('button').click();
   const stacked = (page.viewportSize()?.width ?? 0) < 896;
-  const plate = stacked ? '[data-testid="type-callout"]' : undefined;
-  await clickAll(page, page, 'Types', ['Dragon', 'Fairy', 'Fairy', 'Rock', 'Dragon', 'Ghost'], plate);
-  await page.getByRole('button', { name: 'Use this Pokémon' }).click();
   for (const name of WIDE_ATTACKS) {
     const button = page.getByRole('group', { name: 'Attacks', exact: true }).getByRole('button', { name });
     await expectNothingMoves(page, `Attacks: ${name}`, () => button.click());
@@ -78,30 +80,28 @@ test('choosing real attacks moves nothing', async ({ page }) => {
 test('setting up a battle moves nothing', async ({ page }) => {
   await buildTeam(page, TEAM);
   await page.getByRole('link', { name: 'Battle' }).click();
-  // A new opponent reorders the ranking, which is the point of it.
-  const ranking = '[aria-label="Team ranking"]';
-  const opponent = page.getByRole('group', { name: 'Opponent', exact: true });
-  await clickAll(page, opponent, 'Types', ['Dragon', 'Fairy'], ranking);
-  await clickAll(page, opponent, 'Extra attacks', WIDE_ATTACKS, ranking);
-  for (const name of ['Fire/Flying', 'Water/Ground', 'Fighting', 'Electric/Steel']) {
-    await expectNothingMoves(page, `ranking: ${name}`, () =>
-      page.getByRole('button', { name: `Battle with ${name}`, exact: true }).click(),
-      // The details appear above it, and on small screens the controls for trying attacks.
-      name === 'Fire/Flying' ? `section:has(${ranking})` : undefined,
-    );
-  }
-  await clickAll(page, page, 'Try attacks', ['Fighting', 'Psychic', 'Ground', 'Dragon'], ranking);
-  // Rows also lose their note about trying other attacks.
-  await expectNothingMoves(
-    page,
-    'saving',
-    () => page.getByRole('button', { name: 'Save to team' }).click(),
-    ranking,
+  // What it has used reorders the ranking, which is the point of it.
+  const results = 'section:has([aria-label="Team, best first"])';
+  await page.getByRole('combobox', { name: 'Search by name' }).fill('Gyarados');
+  await page.getByRole('option', { name: 'Gyarados' }).first().click();
+  await expectNothingMoves(page, 'opening a list', () => page.locator('summary', { hasText: 'By leveling up' }).click(), 'details');
+  // The page scrolls, not what is in it.
+  const scrollers = await page.locator('main *').evaluateAll((all) =>
+    all.filter((one) => /auto|scroll/.test(getComputedStyle(one).overflowY) && one.scrollHeight > one.clientHeight).length,
   );
+  expect(scrollers).toBe(0);
+  // On small screens the ranking is above these.
+  const stacked = (page.viewportSize()?.width ?? 0) < 896;
+  const table = page.getByRole('table', { name: 'By leveling up' });
+  for (const name of ['Ice Fang', 'Crunch', 'Hyper Beam', 'Ice Fang']) {
+    await expectNothingMoves(page, name, () => table.getByRole('button', { name }).click(), stacked ? 'main' : results);
+  }
 });
 
 test('editing and highlighting move nothing on the Team tab', async ({ page }) => {
   await buildTeam(page, TEAM);
+  // Makes the line above the grid longer.
+  await inSettings(page, () => page.getByLabel('Max level').fill('30'));
   await page.getByRole('button', { name: 'Edit Pokémon 4' }).click();
   const attacks = page.getByRole('group', { name: 'Attacks', exact: true });
   // The numbers are part of their names.

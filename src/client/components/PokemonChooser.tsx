@@ -1,18 +1,18 @@
 import type { JSX } from 'preact';
+import { useState } from 'preact/hooks';
 import type { DexEntry } from '../pokedex/pokedex';
 import { team } from '../state/picks';
-import { MemberPill } from './MemberChoice';
+import { FindByType } from './FindByType';
+import { MemberPill } from './MemberPill';
 import styles from './PokemonChooser.module.css';
 import { PokemonSearch } from './PokemonSearch';
 
 interface PokemonChooserProps {
   /** The real Pokémon shown, unless it is on the team. */
   readonly species: number | undefined;
-  /** Whether what is shown was made up, so that it can be changed. */
-  readonly custom: boolean;
-  readonly makingCustom: boolean;
   readonly onChooseEntry: (entry: DexEntry) => void;
-  readonly onMakeCustom: () => void;
+  /** Who it is for, where that isn't clear. */
+  readonly label?: string;
   /** To choose from the team too, where that makes sense. */
   readonly members?: {
     /** The one shown, if any. */
@@ -23,9 +23,16 @@ interface PokemonChooserProps {
 
 /** Every way to choose which Pokémon the page is about, or to add. */
 export function PokemonChooser(props: PokemonChooserProps): JSX.Element {
-  const { species, custom, makingCustom, onChooseEntry, onMakeCustom, members } = props;
+  const { species, onChooseEntry, members, label = 'Choose a Pokémon' } = props;
+  const [finding, setFinding] = useState(false);
+
+  function choose(entry: DexEntry): void {
+    setFinding(false);
+    onChooseEntry(entry);
+  }
+
   return (
-    <div class={styles.chooser} role="group" aria-label="Choose a Pokémon">
+    <div class={styles.chooser} role="group" aria-label={label}>
       {members && team.value.length > 0 && (
         <div class={styles.way}>
           <span>Your team</span>
@@ -36,6 +43,7 @@ export function PokemonChooser(props: PokemonChooserProps): JSX.Element {
                 member={one}
                 chosen={members.chosen === index}
                 onChoose={() => {
+                  setFinding(false);
                   members.onChoose(index);
                 }}
               />
@@ -44,11 +52,19 @@ export function PokemonChooser(props: PokemonChooserProps): JSX.Element {
         </div>
       )}
       <div class={styles.search}>
-        <PokemonSearch species={species} onChoose={onChooseEntry} />
+        <PokemonSearch species={species} onChoose={choose} />
+        <button
+          type="button"
+          class={styles.find}
+          aria-expanded={finding}
+          onClick={() => {
+            setFinding(!finding);
+          }}
+        >
+          Find by type
+        </button>
       </div>
-      <button type="button" class={styles.custom} aria-expanded={makingCustom} onClick={onMakeCustom}>
-        {custom ? 'Edit custom Pokémon' : 'Make a custom Pokémon'}
-      </button>
+      {finding && <FindByType species={species} onChoose={choose} />}
     </div>
   );
 }

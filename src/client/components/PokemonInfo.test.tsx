@@ -23,12 +23,10 @@ function show(name: string): HTMLElement {
 }
 
 it.each([
-  ['Pikachu', 'Electric Mouse Pokémon'],
-  ['Garchomp', 'Dragon/Ground Mach Pokémon'],
-  // Types that the kind already names aren't said twice.
-  ['Dratini', 'Dragon Pokémon'],
-  ['Sprigatito', 'Grass Cat Pokémon'],
-  ['Dragonite', 'Flying Dragon Pokémon'],
+  ['Pikachu', 'Mouse Pokémon'],
+  ['Garchomp', 'Mach Pokémon'],
+  ['Shroodle', 'Toxic Mouse Pokémon'],
+  ['Dragonite', 'Dragon Pokémon'],
 ])('says what kind of Pokémon %s is, under its name', (name, kind) => {
   const container = show(name);
   const subtitle = screen.getByText(kind);

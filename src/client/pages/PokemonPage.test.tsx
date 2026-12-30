@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_GAME, findGame } from '../../shared/games';
 import type { TeamMember } from '../state/picks';
-import { battleMember, chosenGame, cutoffs, includeDlc, pokemonMember, pokemonPick, resetPicks, chosenMaxLevel, team } from '../state/picks';
-import { listed } from '../test-support';
+import { chosenGame, cutoffs, includeDlc, pokemonMember, pokemonPick, resetPicks, chosenMaxLevel, team } from '../state/picks';
+import { findByType, listed } from '../test-support';
 import { PokemonPage } from './PokemonPage';
 
 /** The controls are in the settings, outside the page. */
@@ -30,48 +30,47 @@ const good = (): number =>
       .queryAllByRole('button', { name: /: (very )?good$/ })
       .map((square) => (square.getAttribute('aria-label') ?? '').split(':')[0]?.split('/').toSorted().join('/')),
   ).size;
-const openCustom = (): void => {
-  fireEvent.click(screen.getByRole('button', { name: /custom Pokémon$/ }));
-};
 const inGroup = (group: string, name: string | RegExp): HTMLElement =>
   within(screen.getByRole('group', { name: group })).getByRole('button', { name });
 
-describe('a custom Pokémon', () => {
-  it('shows what it would be while it is made, in place of the grid, and is kept on request', () => {
+describe('finding by type', () => {
+  it('lists every Pokémon with the type, those with only that first', () => {
     render(<PokemonPage />);
-    openCustom();
-    fireEvent.click(inGroup('Types', 'Fire'));
-    expect(listed('0.5× damage')).toContain('Steel');
-    expect(screen.queryByRole('region', { name: 'Coverage' })).toBeNull();
-    expect(pokemonPick.value.type1).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Use this Pokémon' }));
-    expect(pokemonPick.value.type1).toBe('Fir');
-    expect(screen.getByRole('region', { name: 'Coverage' })).toBeTruthy();
-    expect(screen.queryByRole('group', { name: 'Types' })).toBeNull();
-  });
-
-  it('can be called off', () => {
-    pokemonPick.value = { type1: 'Wat', type2: null, attacks: [] };
-    render(<PokemonPage />);
-    openCustom();
-    fireEvent.click(inGroup('Types', 'Fire'));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(pokemonPick.value).toEqual({ type1: 'Wat', type2: null, attacks: [] });
-    expect(good()).toBeGreaterThan(0);
-    expect(listed('Good against')).toContain('Fire');
-  });
-
-  it('can turn out to be a real one with those types', () => {
-    render(<PokemonPage />);
-    openCustom();
-    fireEvent.click(inGroup('Types', 'Dragon'));
+    findByType('Dragon');
+    const names = screen
+      .getAllByRole('button', { name: /^Choose / })
+      .map((one) => (one.getAttribute('aria-label') ?? '').slice(7));
+    expect(names).toContain('Garchomp');
+    expect(names.indexOf('Dratini')).toBeLessThan(names.indexOf('Garchomp'));
     fireEvent.click(inGroup('Types', 'Ground'));
+    expect(screen.queryByRole('button', { name: 'Choose Dratini' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Choose Garchomp' }));
     expect(pokemonPick.value.species).toBe(445);
     expect(screen.queryByRole('group', { name: 'Types' })).toBeNull();
   });
 
+  it('only takes types that some Pokémon in the game has together', () => {
+    render(<PokemonPage />);
+    findByType('Normal');
+    expect(inGroup('Types', 'Flying').hasAttribute('disabled')).toBe(false);
+    expect(inGroup('Types', 'Ice').hasAttribute('disabled')).toBe(true);
+    fireEvent.click(inGroup('Types', 'Normal'));
+    expect(inGroup('Types', 'Ice').hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByRole('region', { name: 'Pokémon with these types' })).toBeNull();
+  });
+
+  it('leaves what is shown alone until one is chosen', () => {
+    pokemonPick.value = { type1: 'Wat', type2: null, attacks: [] };
+    render(<PokemonPage />);
+    findByType('Fire');
+    expect(listed('Good against')).toContain('Fire');
+    fireEvent.click(screen.getByRole('button', { name: 'Find by type' }));
+    expect(screen.queryByRole('group', { name: 'Types' })).toBeNull();
+    expect(pokemonPick.value).toEqual({ type1: 'Wat', type2: null, attacks: [] });
+  });
+});
+
+describe('a Pokémon made up from types, from an older save', () => {
   it('says how many good matchups each attack type would add, and counts them once it is chosen', () => {
     pokemonPick.value = { type1: 'Fir', type2: null, attacks: [] };
     cutoffs.value = { upper: 1, lower: 0.5 };
@@ -185,7 +184,6 @@ describe('the team', () => {
     expect(chosen('Blaze')).toBe('true');
     expect(listed('Good against')).toContain('Grass');
     expect(listed('Good against')).not.toContain('Water');
-    expect(battleMember.value).toBeNull();
     expect(pokemonPick.value.type1).toBe('Gra');
   });
 

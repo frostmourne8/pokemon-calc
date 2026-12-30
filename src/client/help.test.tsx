@@ -46,12 +46,11 @@ it('explains team coverage only when asked', () => {
   expect(ask('About coverage')).toMatch(/covered.*outlined.*Striped.*who covers it.*damage you deal/);
 });
 
-it('explains the choices and the ranking of a battle only when asked', () => {
+it('explains the parts of a battle only when asked', () => {
   team.value = [GARCHOMP];
   render(<BattlePage />);
-  expect(ask('About types')).toContain('one or two');
-  expect(ask('About extra attacks')).toContain('added to its own types');
-  expect(ask('About the ranking')).toMatch(/Best first/);
+  expect(ask('About who to send out')).toMatch(/Best first.*only then by power.*could have learned/);
+  expect(ask('About attacks it has used')).toContain('attacks of its own types');
 });
 
 it.each([

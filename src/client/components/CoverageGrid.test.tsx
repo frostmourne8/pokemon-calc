@@ -87,11 +87,28 @@ it('fills in as members are added', () => {
   expect(squares('Steel: covered by 1. Fire, 2. Water/Ground')).toHaveLength(1);
 });
 
+/** How many common and rare ones are covered. */
+const countLines = (): readonly string[] =>
+  screen.queryAllByText(/^\d+ of \d+ (common|rare)/).map(({ textContent }) => textContent);
+
 it('marks what the highlighted members cover', () => {
   render(<CoverageGrid members={[FIRE, { ...WATER_GROUND, highlighted: true }]} />);
   expect(squares('Electric: covered by 2. Water/Ground, highlighted')).toHaveLength(1);
   expect(squares('Grass: covered by 1. Fire')).toHaveLength(1);
-  expect(screen.getByText(/^Highlighted: 17 /)).toBeTruthy();
+  const [common, rare] = countLines().map((line) => Number(/, (\d+) highlighted$/.exec(line)?.[1]));
+  expect((common ?? 0) + (rare ?? 0)).toBe(17);
+});
+
+it('counts below the grid, where the details of a chosen square take their place', () => {
+  render(<CoverageGrid members={[FIRE, WATER_GROUND]} />);
+  const [common, rare] = countLines();
+  expect(common).toMatch(/^\d+ of 55 common$/);
+  expect(rare).toMatch(/^\d+ of 96 rare$/);
+  const [steel] = squares(/^Steel:/);
+  if (steel) fireEvent.click(steel);
+  expect(countLines()).toEqual([]);
+  if (steel) fireEvent.click(steel);
+  expect(countLines()).toEqual([common, rare]);
 });
 
 it('says who covers the chosen square', () => {
@@ -147,11 +164,8 @@ it('counts every member on a highlighted square, not just the highlighted ones',
 
 it('tells common combinations from rare ones', () => {
   render(<CoverageGrid members={[FIRE, { ...WATER_GROUND, highlighted: true }]} />);
-  const total = /^(\d+) of 55 common, (\d+) of 96 rare\.$/.exec(
-    screen.getByText(/ common, /).textContent,
-  );
-  expect(Number(total?.[1]) + Number(total?.[2])).toBe(29);
-  expect(screen.getByText(/^Highlighted: 17 \(\d+ common\)\.$/)).toBeTruthy();
+  const [covered = 0, coveredRare = 0] = countLines().map(Number.parseFloat);
+  expect(covered + coveredRare).toBe(29);
   const [grass] = squares(/^Grass:/);
   const [grassBug] = squares(/^Grass\/Fire:|^Fire\/Grass:/);
   // Both are uncovered or covered alike by class; only the common one is outlined and described.
@@ -160,7 +174,7 @@ it('tells common combinations from rare ones', () => {
   if (grass) fireEvent.click(grass);
   expect(screen.getByRole('status').textContent).toContain('Common: 20 evolution lines');
   if (grassBug) fireEvent.click(grassBug);
-  expect(screen.getByRole('status').textContent).toMatch(/Rare: [12] evolution lines?$/);
+  expect(screen.getByRole('status').textContent).toMatch(/Rare: [12] evolution lines?/);
 });
 
 it('has no key', () => {

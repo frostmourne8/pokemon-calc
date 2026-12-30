@@ -3,14 +3,11 @@ import { formatTimes } from '../../shared/format';
 import { defences } from '../../shared/matchups';
 import type { Pokemon } from '../../shared/pokemon';
 import { pokemonTypes } from '../../shared/pokemon';
-import type { Type } from '../../shared/types';
 import type { AttackDetails } from '../pokedex/attacks';
-import type { DexEntry } from '../pokedex/pokedex';
 import { findPokemon } from '../pokedex/pokedex';
 import type { TeamMember } from '../state/picks';
 import { game, givenName } from '../state/picks';
 import { pickToPokemon } from '../state/pick-attacks';
-import { typeNames } from '../suggestion-text';
 import { BaseStats } from './BaseStats';
 import { NamePill } from './NamePill';
 import styles from './PokemonInfo.module.css';
@@ -21,14 +18,8 @@ import { TypePlate } from './TypePlate';
 /** Twice the size it was drawn at. */
 const ART_SIZE = 192;
 
-/** For example "Electric Mouse Pokémon". Some kinds name a type already, such as "Grass Cat Pokémon". */
-function kindOf({ kind }: DexEntry, types: readonly Type[]): string {
-  const words = kind.split(' ');
-  const unsaid = types.filter(({ label }) => !words.includes(label));
-  return unsaid.length === 0 ? kind : `${typeNames(unsaid, '/')} ${kind}`;
-}
-
-function Defences({ pokemon }: { readonly pokemon: Pokemon }): JSX.Element {
+/** How much damage it takes from each type. */
+export function Defences({ pokemon }: { readonly pokemon: Pokemon }): JSX.Element {
   return (
     <Section title="Defences">
       <div class={styles.rows}>
@@ -71,7 +62,7 @@ export function PokemonInfo({ pick, details }: PokemonInfoProps): JSX.Element {
           {/* The pill may have a nickname. */}
           {entry && (
             <p class={styles.kind}>
-              {entry.name === name ? kindOf(entry, types) : `${entry.name}, ${kindOf(entry, types)}`}
+              {entry.name === name ? entry.kind : `${entry.name}, ${entry.kind}`}
             </p>
           )}
         </div>

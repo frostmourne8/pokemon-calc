@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { expectNothingMoves } from './support/movement';
 import { captureScreen } from './support/screenshots';
 import { chooseGame, inSettings } from './support/settings';
-import { addCustom } from './support/team';
+import { addCustom, addReal, findByType } from './support/team';
 
 let errors: string[] = [];
 
@@ -26,24 +26,17 @@ async function expectNoSidewaysScroll(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-function choice(page: Page, picker: string, kind: 'Types' | 'Attacks' | 'Extra attacks' | 'Try attacks', type: string): Locator {
-  return page
-    .getByRole('group', { name: picker, exact: true })
-    .getByRole('group', { name: kind })
-    .getByRole('button', { name: type });
-}
-
 test('looks up a Pokémon and remembers it', async ({ page }, testInfo) => {
   await page.goto('/');
   await captureScreen(page, testInfo, 'pokemon-empty');
-  await page.getByRole('button', { name: 'Make a custom Pokémon' }).click();
-  const attacks = page.getByRole('group', { name: 'Attacks', exact: true });
-  await page.getByRole('group', { name: 'Types' }).getByRole('button', { name: 'Fire' }).click();
-  await page.getByRole('group', { name: 'Types' }).getByRole('button', { name: 'Flying' }).click();
+  await findByType(page, 'Fire');
   await expectNoSidewaysScroll(page);
-  await captureScreen(page, testInfo, 'pokemon-custom');
-  await page.getByRole('button', { name: 'Use this Pokémon' }).click();
-  await attacks.getByRole('button', { name: /^Electric/ }).click();
+  await captureScreen(page, testInfo, 'pokemon-find');
+  await page.getByRole('group', { name: 'Types' }).getByRole('button', { name: 'Flying' }).click();
+  await page.getByRole('button', { name: 'Choose Talonflame' }).click();
+  const used = page.getByRole('list', { name: 'Attacks used' });
+  await used.getByRole('button').first().click();
+  await expect(used.getByRole('button')).toHaveCount(3);
   await inSettings(page, async () => {
     for (let press = 0; press < 2; press += 1) await page.getByRole('button', { name: 'Lower good cutoff' }).click();
   });
@@ -51,7 +44,7 @@ test('looks up a Pokémon and remembers it', async ({ page }, testInfo) => {
   await captureScreen(page, testInfo, 'pokemon');
 
   await page.reload();
-  await expect(attacks.getByRole('button', { name: 'Electric' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(used.getByRole('button')).toHaveCount(3);
   await inSettings(page, () => expect(page.getByRole('status', { name: 'Good at' })).toHaveText('2×'));
 });
 
@@ -109,80 +102,49 @@ test('uses the team on the Pokémon tab', async ({ page }, testInfo) => {
   await expect(page.getByRole('group', { name: 'Your team' }).getByRole('button')).toHaveText(['Fire/Flying', 'Lucario', 'Forge']);
 });
 
-test('compares two Pokémon', async ({ page }, testInfo) => {
-  await page.goto('/');
+test('says who to send out against an opponent', async ({ page }, testInfo) => {
+  await page.goto('/team');
+  for (const name of ['Garchomp', 'Crabominable', 'Paldean Tauros (Combat Breed)']) await addReal(page, name);
+  await addCustom(page, ['Fire', 'Flying'], 'W'.repeat(20));
   await page.getByRole('link', { name: 'Battle' }).click();
-  await choice(page, 'Your Pokémon', 'Types', 'Water').click();
-  await choice(page, 'Your Pokémon', 'Types', 'Ground').click();
-  await choice(page, 'Opponent', 'Types', 'Electric').click();
-  await expect(page.getByText("It can't damage you")).toBeVisible();
+  await captureScreen(page, testInfo, 'battle-empty');
+  const widthOf = async (name: 'combobox' | 'button'): Promise<number | undefined> =>
+    (await page.getByRole('group', { name: 'Opponent' }).getByRole(name).first().boundingBox())?.width;
+  expect(await widthOf('button')).toBeCloseTo((await widthOf('combobox')) ?? 0, 0);
+  const search = page.getByRole('combobox', { name: 'Search by name' });
+  await search.fill('Gyarados');
+  await page.getByRole('option', { name: 'Gyarados' }).first().click();
+  const rows = page.getByRole('list', { name: 'Team, best first' }).locator(':scope > li');
+  await expect(rows).toHaveCount(4);
   await expectNoSidewaysScroll(page);
   await captureScreen(page, testInfo, 'battle');
-});
 
-test('picks a team member for battle and ranks the team', async ({ page }, testInfo) => {
-  await page.goto('/team');
-  for (const type of ['Water', 'Fire', 'Electric']) await addCustom(page, [type]);
-  await addCustom(page, ['Dragon'], 'W'.repeat(20));
-  await page.getByRole('link', { name: 'Battle' }).click();
-  await choice(page, 'Opponent', 'Types', 'Grass').click();
-  const rows = page.getByRole('list', { name: 'Team ranking' }).locator(':scope > li');
-  await expect(rows).toHaveCount(4);
-  await expect(rows.first()).toContainText('Fire');
-  await choice(page, 'Opponent', 'Extra attacks', 'Rock').click();
-  await captureScreen(page, testInfo, 'battle-unchosen');
-  const fire = page.getByRole('group', { name: 'Battle with' }).getByRole('button', { name: 'Fire' });
-  // Anywhere on a ranking row picks that member.
-  await rows.last().click({ position: { x: 12, y: 12 } });
-  await expect(rows.last().getByRole('button')).toHaveAttribute('aria-pressed', 'true');
-  await expect(fire).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByRole('region', { name: 'With these attacks' })).toBeInViewport();
-  await fire.click();
-  await expect(rows.first().getByRole('button')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('region', { name: 'With these attacks' })).toContainText(
-    'You have the edge',
-  );
+  await page.locator('summary', { hasText: 'By leveling up' }).click();
+  await page.getByRole('table', { name: 'By leveling up' }).getByRole('button', { name: 'Ice Fang' }).click();
+  await expect(rows.filter({ hasText: 'Garchomp' })).toContainText('Ice Fang 4×');
+  await page.getByRole('combobox', { name: 'Find an attack' }).fill('water');
+  await captureScreen(page, testInfo, 'battle-search');
+  await page.getByRole('option', { name: /^Waterfall/ }).click();
+  await expect(page.getByRole('list', { name: 'Used so far' })).toContainText('Waterfall');
   await expectNoSidewaysScroll(page);
-  await captureScreen(page, testInfo, 'battle-team');
-  await choice(page, 'Your Pokémon', 'Try attacks', 'Flying').click();
-  await expect(rows.first()).toContainText('trying other attacks');
-  await expectNoSidewaysScroll(page);
-  await captureScreen(page, testInfo, 'battle-trial');
+  await captureScreen(page, testInfo, 'battle-known');
   await page.setViewportSize({ width: 320, height: 640 });
   await expectNoSidewaysScroll(page);
   await page.reload();
-  await expect(fire).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Reset attacks' })).toBeDisabled();
-  await expect(rows.first()).not.toContainText('trying other attacks');
+  await expect(rows.filter({ hasText: 'Garchomp' })).toContainText('Ice Fang 4×');
+  await rows.filter({ hasText: 'Garchomp' }).getByRole('link', { name: /^See Garchomp/ }).click();
+  await expect(page.getByRole('group', { name: 'Your team' }).getByRole('button', { name: 'Garchomp' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('keeps both type callouts level', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === 'phone', 'The two sides are stacked on a phone');
-  const expectLevel = async (): Promise<void> => {
-    const callouts = page.getByTestId('type-callout');
-    await expect(callouts).toHaveCount(2);
-    const [left, right] = await Promise.all([
-      callouts.first().boundingBox(),
-      callouts.last().boundingBox(),
-    ]);
-    expect(right?.y).toBe(left?.y);
-    expect(right?.height).toBe(left?.height);
-  };
-  await page.goto('/battle');
-  await expectLevel();
+test('finds an opponent by its types', async ({ page }, testInfo) => {
   await page.goto('/team');
-  const members = [['Electric', 'Fighting'], ['Water', 'Ground'], ['Normal'], ['Grass', 'Fairy']];
-  for (const types of members) await addCustom(page, types);
+  for (const type of ['Water', 'Fire']) await addCustom(page, [type]);
   await page.getByRole('link', { name: 'Battle' }).click();
-  await expectLevel();
-  await choice(page, 'Opponent', 'Types', 'Psychic').click();
-  await choice(page, 'Opponent', 'Types', 'Electric').click();
-  const options = page.getByRole('group', { name: 'Battle with' }).getByRole('button');
-  for (const option of await options.all()) {
-    await option.click();
-    await expectLevel();
-  }
-  await captureScreen(page, testInfo, 'battle-pills');
+  await findByType(page, 'Grass');
+  await expectNoSidewaysScroll(page);
+  await captureScreen(page, testInfo, 'battle-find');
+  await page.getByRole('button', { name: 'Choose Sunflora' }).click();
+  await expect(page.getByRole('list', { name: 'Team, best first' }).locator(':scope > li').first()).toContainText('Fire');
 });
 
 test('builds a team', async ({ page }, testInfo) => {
@@ -196,8 +158,10 @@ test('builds a team', async ({ page }, testInfo) => {
   await expectNoSidewaysScroll(page);
   await captureScreen(page, testInfo, 'team');
 
+  // The counts are where the details of the square were.
+  await steel.click();
   await page.getByRole('button', { name: 'Highlight Pokémon 2' }).click();
-  await expect(page.getByText('Highlighted: 15 ')).toBeVisible();
+  await expect(page.getByText(/ of \d+ common, \d+ highlighted$/)).toBeVisible();
   await expectNoSidewaysScroll(page);
   await captureScreen(page, testInfo, 'team-highlight');
 
@@ -217,12 +181,9 @@ test('adds a real Pokémon with its attacks, and edits and removes it', async ({
   await addCustom(page, ['Fire']);
   await page.getByRole('button', { name: 'Add Pokémon' }).click();
   await expectNoSidewaysScroll(page);
-  await page.getByRole('button', { name: 'Make a custom Pokémon' }).click();
-  for (const type of ['Dragon', 'Ground']) {
-    await page.getByRole('group', { name: 'Types' }).getByRole('button', { name: type }).click();
-  }
+  await findByType(page, 'Dragon', 'Ground');
   await expectNoSidewaysScroll(page);
-  await captureScreen(page, testInfo, 'team-add-custom');
+  await captureScreen(page, testInfo, 'team-add-find');
   await page.getByRole('button', { name: 'Choose Garchomp' }).click();
   await expect(page.getByRole('list', { name: 'Attacks used' })).toContainText('Earthquake');
   const levels = page.getByRole('table', { name: 'By leveling up' });
@@ -353,9 +314,8 @@ test('fits a very narrow screen', async ({ page }) => {
   await page.goto('/team');
   await addCustom(page, ['Fire']);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Make a custom Pokémon' }).click();
-  await page.getByRole('group', { name: 'Types' }).getByRole('button', { name: 'Fire' }).click();
-  await page.getByRole('button', { name: 'Use this Pokémon' }).click();
+  await findByType(page, 'Fire');
+  await page.getByRole('button', { name: 'Choose Torkoal' }).click();
   await chooseGame(page, 'gen-4');
   await chooseGame(page, 'sword-shield');
   await inSettings(page, async () => {
@@ -417,8 +377,7 @@ test('finds real Pokémon, suggests teammates and follows the game', async ({ pa
   await captureScreen(page, testInfo, 'search');
   await page.getByRole('option', { name: /^Garchomp/ }).click();
   await expect(page.getByRole('region', { name: 'Base stats' })).toBeVisible();
-  await page.getByRole('button', { name: 'Make a custom Pokémon' }).click();
-  for (const name of ['Ground', 'Dragon']) await page.getByRole('group', { name: 'Types' }).getByRole('button', { name }).click();
+  await findByType(page, 'Ground', 'Dragon');
   const matching = page.getByRole('region', { name: 'Pokémon with these types' });
   await matching.scrollIntoViewIfNeeded();
   const art = matching.getByRole('button', { name: 'Choose Garchomp' }).locator('img');

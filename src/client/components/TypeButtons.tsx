@@ -15,6 +15,8 @@ interface TypeButtonsProps {
   readonly chosen: readonly TypeName[];
   /** Not offered; each leaves its place empty, so that the rest stay put. */
   readonly omitted?: readonly TypeName[];
+  /** Shown, but can't be added now. */
+  readonly unavailable?: readonly TypeName[];
   /** What each would change, in its corners. */
   readonly offers?: ReadonlyMap<TypeName, Offer>;
   /** No more can be added, so only chosen buttons stay enabled. */
@@ -23,7 +25,7 @@ interface TypeButtonsProps {
 }
 
 export function TypeButtons(props: TypeButtonsProps): JSX.Element {
-  const { legend, about, help, types, chosen, omitted = [], offers, full, onToggle } = props;
+  const { legend, about, help, types, chosen, omitted = [], unavailable = [], offers, full, onToggle } = props;
   return (
     <div class={styles.choice} role="group" aria-label={legend}>
       <HelpRow>
@@ -44,7 +46,7 @@ export function TypeButtons(props: TypeButtonsProps): JSX.Element {
               data-good={offer.good > 0 ? `+${offer.good}` : undefined}
               data-fixed={offer.fixed > 0 ? `\u2212${offer.fixed}` : undefined}
               aria-pressed={pressed}
-              disabled={full && !pressed}
+              disabled={!pressed && (full || unavailable.includes(name))}
               style={pressed ? typeStyle(name) : { borderBottomColor: TYPE_COLORS[name].background }}
               onClick={() => {
                 onToggle(name);
