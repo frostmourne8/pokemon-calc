@@ -7,6 +7,8 @@
 
 .tab {
   display: grid;
+  /* Squeezed, the current tab's bolder name would push the others along. */
+  flex: none;
   align-content: center;
   justify-items: center;
   min-height: 3.25rem;
@@ -36,12 +38,37 @@
   font-weight: 800;
 }
 
-@media (max-width: 24rem) {
+/* Five names only fit a phone when they share the width evenly, and are smaller. */
+@media (max-width: 36rem) {
   .nav {
+    flex: 1;
     gap: 0;
+    justify-content: space-between;
+    padding-inline: var(--space-1) 0;
   }
 
   .tab {
-    padding-inline: var(--space-2);
+    padding-inline: 0.1875rem;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 26rem) {
+  .tab {
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 23rem) {
+  .tab {
+    padding-inline: 0.125rem;
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 20rem) {
+  .tab {
+    padding-inline: 0.0625rem;
+    font-size: 0.75rem;
   }
 }

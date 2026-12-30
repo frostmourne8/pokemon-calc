@@ -1,0 +1,79 @@
+.members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: var(--space-2);
+}
+
+.member {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+@media (hover: hover) {
+  .member:hover {
+    background: var(--surface-2);
+  }
+}
+
+.pinned {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* The row up to the other button. */
+.preview {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  padding: 0 0 0 var(--space-1);
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.art {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.name {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.change {
+  display: flex;
+  gap: var(--space-3);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* As wide for any number, so that nothing moves. */
+.change > span {
+  min-width: 3.75rem;
+}
+
+.change strong {
+  color: var(--text);
+}
+
+.change .gain {
+  color: var(--good-text);
+}
+
+.change .loss {
+  color: var(--danger);
+}

@@ -4,24 +4,26 @@ import { DEFAULT_GAME, findGame, mainGameOf } from '../../shared/games';
 import type { Cutoffs } from '../../shared/matchups';
 import { MAX_ATTACKS } from '../../shared/pokemon';
 import { GENERATIONS, isTypeName } from '../../shared/types';
-import type { AttackLookup, BattleMember, Pick, TeamMember } from './picks';
+import type { Moveset } from './moveset';
+import { moveTypes } from './moveset';
+import type { BattleMember, Pick, TeamMember, TeamsByGame } from './picks';
 import {
-  attackLookup,
   battleLeft,
   battleMember,
   battleRight,
   cutoffs,
-  EMPTY_PICK,
   chosenGame,
   includeDlc,
   isValidCutoff,
+  isValidLevel,
   MAX_NAME_LENGTH,
   MAX_TEAM,
-  opponentPick,
+  otherTeams,
   pokemonMember,
   pokemonPick,
-  pokemonView,
+  suggestCaught,
   suggestExtras,
+  chosenMaxLevel,
   suggestionGoal,
   suggestionView,
   team,
@@ -32,20 +34,19 @@ export const STORAGE_KEY = 'pokemon-calc.picks';
 /** Raise this when the saved shape changes; older saves are then ignored. */
 const SAVE_VERSION = 1;
 
-interface Save {
+export interface Save {
   readonly version: typeof SAVE_VERSION;
   readonly pokemon: Pick;
-  /** Missing from saves made before the Pokémon tab had an opponent view, like `pokemonView`. */
-  readonly opponent?: unknown;
-  readonly pokemonView?: unknown;
-  readonly attackLookup: AttackLookup;
   readonly battleLeft: Pick;
   readonly battleRight: Pick;
   /** Missing from saves made before battles knew about the team. */
   readonly battleMember?: unknown;
   /** Missing from saves made before the Pokémon tab knew about the team. */
   readonly pokemonMember?: unknown;
+  /** The one for `game`. */
   readonly team: readonly TeamMember[];
+  /** Missing from saves made when there was one team for every game. */
+  readonly otherTeams?: unknown;
   readonly cutoffs: Cutoffs;
   /** Missing from saves made before there was a choice of games. */
   readonly game?: unknown;
@@ -54,6 +55,8 @@ interface Save {
   readonly generation?: unknown;
   readonly suggestionGoal?: unknown;
   readonly suggestExtras?: unknown;
+  readonly suggestCaught?: unknown;
+  readonly suggestMaxLevel?: unknown;
   readonly suggestionView?: unknown;
 }
 
@@ -61,9 +64,26 @@ export function isRecord(value: unknown): value is Readonly<Record<string, unkno
   return typeof value === 'object' && value !== null;
 }
 
+function isMoveset(value: unknown): value is Moveset {
+  return (
+    Array.isArray(value) &&
+    value.length <= MAX_ATTACKS &&
+    value.every(
+      (move) =>
+        isRecord(move) &&
+        (move.filled === undefined || move.filled === true) &&
+        (move.uncounted === true
+          ? (move.type === null || isTypeName(move.type)) && typeof move.name === 'string'
+          : move.uncounted === undefined &&
+            isTypeName(move.type) &&
+            (move.name === null || typeof move.name === 'string')),
+    )
+  );
+}
+
 function isPick(value: unknown): value is Pick {
   if (!isRecord(value)) return false;
-  const { type1, type2, attacks, species } = value;
+  const { type1, type2, attacks, species, moveset } = value;
   const typesValid =
     type1 === null
       ? type2 === null
@@ -74,7 +94,8 @@ function isPick(value: unknown): value is Pick {
     Array.isArray(attacks) &&
     attacks.length <= MAX_ATTACKS &&
     attacks.every(isTypeName) &&
-    new Set(attacks).size === attacks.length
+    new Set(attacks).size === attacks.length &&
+    (moveset === undefined || (isMoveset(moveset) && moveTypes(moveset).toSorted().join() === attacks.toSorted().join()))
   );
 }
 
@@ -84,11 +105,15 @@ export function isTeamMember(value: unknown): value is TeamMember {
   return name === undefined || (typeof name === 'string' && name.length <= MAX_NAME_LENGTH);
 }
 
-function isAttackLookup(value: unknown): value is AttackLookup {
-  return (
-    isRecord(value) &&
-    (value.attack === null || isTypeName(value.attack)) &&
-    typeof value.countEnemy === 'boolean'
+function isTeam(value: unknown): value is readonly TeamMember[] {
+  return Array.isArray(value) && value.length <= MAX_TEAM && value.every(isTeamMember);
+}
+
+/** Those that can be used; trouble with one doesn't lose the others. */
+function toTeams(saved: unknown): TeamsByGame {
+  if (!isRecord(saved)) return {};
+  return Object.fromEntries(
+    Object.entries(saved).flatMap(([id, members]) => (isTeam(members) ? [[id, members] as const] : [])),
   );
 }
 
@@ -96,17 +121,14 @@ function isCutoffs(value: unknown): value is Cutoffs {
   return isRecord(value) && isValidCutoff(value.upper) && isValidCutoff(value.lower);
 }
 
-function isSave(value: unknown): value is Save {
+export function isSave(value: unknown): value is Save {
   return (
     isRecord(value) &&
     value.version === SAVE_VERSION &&
     isPick(value.pokemon) &&
-    isAttackLookup(value.attackLookup) &&
     isPick(value.battleLeft) &&
     isPick(value.battleRight) &&
-    Array.isArray(value.team) &&
-    value.team.length <= MAX_TEAM &&
-    value.team.every(isTeamMember) &&
+    isTeam(value.team) &&
     isCutoffs(value.cutoffs)
   );
 }
@@ -132,26 +154,60 @@ function toGame(save: Save): Game {
   return findGame(save.game) ?? (generation ? mainGameOf(generation) : DEFAULT_GAME);
 }
 
-export function loadPicks(): void {
-  const save = readSave();
-  if (save === null) return;
+/** The team of the game that is loaded, and the others. One of a game that is no longer here stays put away. */
+function splitTeams(save: Save, game: Game): { readonly own: readonly TeamMember[]; readonly others: TeamsByGame } {
+  const others = toTeams(save.otherTeams);
+  if (typeof save.game !== 'string' || save.game === game.id) return { own: save.team, others };
+  const { [game.id]: own = [], ...rest } = others;
+  return { own, others: { ...rest, [save.game]: save.team } };
+}
+
+export function loadSave(save: Save): void {
+  const game = toGame(save);
+  const { own, others } = splitTeams(save, game);
   batch(() => {
     pokemonPick.value = save.pokemon;
-    opponentPick.value = isPick(save.opponent) ? save.opponent : EMPTY_PICK;
-    pokemonView.value = save.pokemonView === 'opponent' ? 'opponent' : 'own';
-    attackLookup.value = save.attackLookup;
     battleLeft.value = save.battleLeft;
     battleRight.value = save.battleRight;
-    team.value = save.team;
-    battleMember.value = toMember(save.battleMember, save.team);
-    pokemonMember.value = toMember(save.pokemonMember, save.team) ?? 'custom';
+    team.value = own;
+    otherTeams.value = others;
+    battleMember.value = toMember(save.battleMember, own);
+    pokemonMember.value = toMember(save.pokemonMember, own) ?? 'custom';
     cutoffs.value = save.cutoffs;
-    chosenGame.value = toGame(save);
+    chosenGame.value = game;
     includeDlc.value = save.includeDlc === true;
     suggestionGoal.value = save.suggestionGoal === 'common' ? 'common' : 'total';
     suggestExtras.value = save.suggestExtras !== false;
+    suggestCaught.value = save.suggestCaught === true;
+    chosenMaxLevel.value = isValidLevel(save.suggestMaxLevel) ? save.suggestMaxLevel : null;
     suggestionView.value = save.suggestionView === 'attacks' ? 'attacks' : 'teammates';
   });
+}
+
+export function loadPicks(): void {
+  const save = readSave();
+  if (save !== null) loadSave(save);
+}
+
+export function currentSave(): Save {
+  return {
+    version: SAVE_VERSION,
+    pokemon: pokemonPick.value,
+    battleLeft: battleLeft.value,
+    battleRight: battleRight.value,
+    battleMember: battleMember.value,
+    pokemonMember: pokemonMember.value,
+    team: team.value,
+    otherTeams: otherTeams.value,
+    cutoffs: cutoffs.value,
+    game: chosenGame.value.id,
+    includeDlc: includeDlc.value,
+    suggestionGoal: suggestionGoal.value,
+    suggestExtras: suggestExtras.value,
+    suggestCaught: suggestCaught.value,
+    suggestMaxLevel: chosenMaxLevel.value,
+    suggestionView: suggestionView.value,
+  };
 }
 
 /**
@@ -165,26 +221,9 @@ export function startSavingPicks(): () => void {
   }
   window.addEventListener('storage', onStorage);
   const stopSaving = effect(() => {
-    const save: Save = {
-      version: SAVE_VERSION,
-      pokemon: pokemonPick.value,
-      opponent: opponentPick.value,
-      pokemonView: pokemonView.value,
-      attackLookup: attackLookup.value,
-      battleLeft: battleLeft.value,
-      battleRight: battleRight.value,
-      battleMember: battleMember.value,
-      pokemonMember: pokemonMember.value,
-      team: team.value,
-      cutoffs: cutoffs.value,
-      game: chosenGame.value.id,
-      includeDlc: includeDlc.value,
-      suggestionGoal: suggestionGoal.value,
-      suggestExtras: suggestExtras.value,
-      suggestionView: suggestionView.value,
-    };
+    const text = JSON.stringify(currentSave());
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+      window.localStorage.setItem(STORAGE_KEY, text);
     } catch {
       // Storage unavailable: the picks last for this page view.
     }

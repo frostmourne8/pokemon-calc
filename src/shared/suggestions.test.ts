@@ -145,6 +145,18 @@ describe('moreAttacks', () => {
     expect(after(...result.attacks)).toBe(best);
   });
 
+  it('drops attacks that need not stay only for want of room, and counts those that do stay', () => {
+    const member = { ...poke('Nor', undefined), attacks: types('Nor', 'Fir', 'Ele') };
+    const options = { choices: types('Nor'), pairings: AllPairings, cutoffs: LOW_CUTOFFS };
+    const one = moreAttacks([member], 0, { ...options, extras: types('Roc') });
+    expect(names(one.attacks).toSorted()).toEqual(['Ele', 'Fir', 'Nor', 'Roc']);
+    expect(one.dropped).toEqual([]);
+    expect(coveredBy([{ ...member, attacks: one.attacks }]) - coveredBy([member])).toBe(one.filled);
+    const two = moreAttacks([member], 0, { ...options, extras: types('Roc', 'Ice') });
+    expect(two.attacks).toHaveLength(4);
+    expect(names(two.dropped)).toEqual(['Ele']);
+  });
+
   it('says what is new and which own types make way', () => {
     const team = [poke('Fir', 'Fly', 'Ele', 'Ice')];
     const { attacks, added, dropped } = upgrade(team, 0, types('Ele', 'Ice'));

@@ -1,315 +1,230 @@
+import { useSignal } from '@preact/signals';
 import type { JSX } from 'preact';
-import { formatRatioTimes, formatTimes } from '../../shared/format';
-import type { Grade } from '../../shared/grades';
-import { pairingGradesAgainst } from '../../shared/grades';
-import {
-  addedCoverage,
-  attackGroups,
-  defences,
-  matchups,
-  possibleAttacks,
-  ratioGroups,
-} from '../../shared/matchups';
+import { useRef, useState } from 'preact/hooks';
 import type { Pokemon } from '../../shared/pokemon';
-import type { Type } from '../../shared/types';
-import { isTypeName } from '../../shared/types';
-import { MatchingPokemon } from '../components/MatchingPokemon';
-import { MatchupGrid } from '../components/MatchupGrid';
-import { MatchupNote } from '../components/MatchupNote';
-import { MemberAttacks } from '../components/MemberAttacks';
-import { MemberChoice } from '../components/MemberChoice';
-import { PokemonPicker } from '../components/PokemonPicker';
-import { Prompt, ResultRow, Section } from '../components/Results';
-import { TeamPicks } from '../components/TeamPicks';
-import { TypeChip } from '../components/TypeChip';
-import { TypePlate } from '../components/TypePlate';
-import { Toggle } from '../components/Toggle';
-import type { AttackTrialState } from '../state/attack-trials';
+import { AttackChoices } from '../components/AttackChoices';
+import { AttackSlots } from '../components/AttackSlots';
+import { CommonMatchups } from '../components/CommonMatchups';
+import { CoverageGrid, CoverageHelp } from '../components/CoverageGrid';
+import { CustomPokemon } from '../components/CustomPokemon';
+import { MatchupGrid, MatchupHelp } from '../components/MatchupGrid';
+import { PokemonChooser } from '../components/PokemonChooser';
+import { PokemonInfo } from '../components/PokemonInfo';
+import { ReplaceMember } from '../components/ReplaceMember';
+import { Prompt, Section } from '../components/Results';
+import type { Joined } from '../components/TeamActions';
+import { TeamActions } from '../components/TeamActions';
+import { attackDetails } from '../pokedex/attacks';
+import type { DexEntry } from '../pokedex/pokedex';
+import { useAttacks } from '../pokedex/use-attacks';
 import { useAttackTrials, withTrial } from '../state/attack-trials';
-import type { PokemonView } from '../state/picks';
+import type { Pick } from '../state/picks';
 import {
-  attackLookup,
-  cutoffs,
-  opponentPick,
+  currentPick,
+  editMember,
+  EMPTY_PICK,
+  game,
+  memberLabel,
   pickPokemon,
-  pickToOpponent,
-  pickToPokemon,
   pokemonMember,
+  shownMember,
   pokemonPick,
-  pokemonView,
+  putInTeam,
   team,
 } from '../state/picks';
+import { pickToPokemon, sameAttacks } from '../state/pick-attacks';
+import { realAttacks, sameMoves } from '../state/real-attacks';
+import { scoredTeam } from '../state/team-coverage';
 import styles from './PokemonPage.module.css';
-import ui from './pages.module.css';
 
-/** A part of the results, which is a column of its own on wide windows. */
-const PART = `${ui.part} ${ui.column}`;
-
-interface DefencesProps {
+interface TeamAfterSwapProps {
+  /** Who would join. */
+  readonly pick: Pick;
   readonly pokemon: Pokemon;
-  readonly title?: string;
+  /** Whose place it would take; null to show the team as it is. */
+  readonly position: number | null;
 }
 
-function Defences({ pokemon, title = 'Defences' }: DefencesProps): JSX.Element {
+/** The team's grid, with what a swap would change. */
+function TeamAfterSwap({ pick, pokemon, position }: TeamAfterSwapProps): JSX.Element {
+  const chosen = useSignal<string | null>(null);
+  const scored = scoredTeam(team.value);
+  const swap = position === null
+    ? null
+    : {
+        out: scored.findIndex(({ index }) => index === position),
+        into: { label: memberLabel(editMember(EMPTY_PICK, pick)), pokemon },
+      };
   return (
-    <Section title={title}>
-      {defences(pokemon).map(({ value, types }) => {
-        const label = value === 0 ? 'No damage' : `${formatTimes(value)} damage`;
-        return <ResultRow key={value} label={label} listLabel={label} types={types} />;
-      })}
-    </Section>
-  );
-}
-
-function Matchups({ pokemon }: { readonly pokemon: Pokemon }): JSX.Element {
-  const { good, bad } = matchups(pokemon, cutoffs.value);
-  return (
-    <Section title="Matchups">
-      <ResultRow label="Good against" listLabel="Good against" types={good} />
-      <ResultRow label="Bad against" listLabel="Bad against" types={bad} />
-    </Section>
-  );
-}
-
-function AttacksToAdd({ pokemon }: { readonly pokemon: Pokemon }): JSX.Element {
-  const added = addedCoverage(pokemon, cutoffs.value);
-  return (
-    <Section title="Attack types worth adding">
-      {added.length === 0 ? (
-        <p>No other attack type adds a good matchup at these cutoffs.</p>
-      ) : (
-        added.map(({ attack, targets }) => (
-          <ResultRow
-            key={attack.name}
-            label={<TypeChip type={attack} />}
-            listLabel={`${attack.label} adds`}
-            types={targets}
-          />
-        ))
-      )}
-    </Section>
-  );
-}
-
-/** The attack being looked up, if this Pokémon could have it. */
-function chosenAttack(pokemon: Pokemon): Type | undefined {
-  return possibleAttacks(pokemon).find(({ name }) => name === attackLookup.value.attack);
-}
-
-function AttackResults({ pokemon }: { readonly pokemon: Pokemon }): JSX.Element | null {
-  const { countEnemy } = attackLookup.value;
-  const attack = chosenAttack(pokemon);
-  if (!attack) return null;
-  const groups = countEnemy
-    ? ratioGroups(pokemon, [attack])
-    : attackGroups(pokemon, [attack]);
-  return (
-    <>
-      {groups.map(({ value, types }) => {
-        const label = countEnemy ? formatRatioTimes(value) : formatTimes(value ?? 0);
-        return (
-          <ResultRow
-            key={label}
-            label={label}
-            listLabel={`Attack result ${label}`}
-            types={types}
-          />
-        );
-      })}
-    </>
-  );
-}
-
-function OneAttack({ pokemon }: { readonly pokemon: Pokemon }): JSX.Element {
-  const { attack, countEnemy } = attackLookup.value;
-  return (
-    <Section title="One attack type">
-      <div class={ui.controls}>
-        <label class={ui.field}>
-          Attack type
-          <select
-            value={chosenAttack(pokemon)?.name ?? ''}
-            onChange={(event) => {
-              const { value } = event.currentTarget;
-              attackLookup.value = { countEnemy, attack: isTypeName(value) ? value : null };
-            }}
-          >
-            <option value="">Choose a type</option>
-            {possibleAttacks(pokemon).map(({ name, label }) => (
-              <option key={name} value={name}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label class={ui.check}>
-          <input
-            type="checkbox"
-            checked={countEnemy}
-            onChange={(event) => {
-              attackLookup.value = { attack, countEnemy: event.currentTarget.checked };
-            }}
-          />
-          Count the enemy&apos;s attacks
-        </label>
-      </div>
-      <AttackResults pokemon={pokemon} />
-    </Section>
-  );
-}
-
-/** Good and bad single types to use against an opponent. */
-function Choices({ opponent }: { readonly opponent: Pokemon }): JSX.Element {
-  const singles = pairingGradesAgainst(opponent, cutoffs.value).filter(
-    ({ pairing }) => pairing.type2 === undefined,
-  );
-  const typesGraded = (...grades: readonly Grade[]): readonly Type[] =>
-    singles.filter(({ grade }) => grades.includes(grade)).map(({ pairing }) => pairing.type1);
-  return (
-    <Section title="What to use">
-      <ResultRow
-        label="Good choices"
-        listLabel="Good choices"
-        types={typesGraded('very-good', 'good')}
-      />
-      <ResultRow
-        label="Bad choices"
-        listLabel="Bad choices"
-        types={typesGraded('bad', 'very-bad')}
+    <Section title="Team coverage" help={<CoverageHelp />}>
+      <CoverageGrid
+        members={scored.map((member) => ({ ...member, highlighted: false }))}
+        swap={swap}
+        chosen={chosen}
       />
     </Section>
   );
 }
-
-function OwnView({ trialState }: { readonly trialState: AttackTrialState }): JSX.Element {
-  const shown = pokemonMember.value;
-  const member = shown === 'custom' ? undefined : team.value[shown];
-  const pick = member ? withTrial(member, trialState.trials) : pokemonPick.value;
-  const pokemon = pickToPokemon(pick);
-  return (
-    <div class={`${ui.split} ${ui.columns}`}>
-      <div class={`${styles.own} ${ui.column}`}>
-        <TypePlate pick={pick} />
-        <MemberChoice
-          label="Show"
-          chosen={shown}
-          onChoose={(choice) => {
-            pokemonMember.value = choice;
-          }}
-        />
-        {member ? (
-          <MemberAttacks member={member} state={trialState} />
-        ) : (
-          <PokemonPicker
-            label="Your Pokémon"
-            showPlate={false}
-            pick={pick}
-            onChange={(next) => {
-              pokemonPick.value = next;
-            }}
-          />
-        )}
-      </div>
-      <div class={`${ui.results} ${ui.spread}`}>
-        {pokemon ? (
-          <>
-            <div class={PART}>
-              <Section title="Coverage">
-                <MatchupGrid pokemon={pokemon} />
-                <MatchupNote />
-              </Section>
-            </div>
-            <div class={PART}>
-              <Matchups pokemon={pokemon} />
-              <Defences pokemon={pokemon} />
-              <AttacksToAdd pokemon={pokemon} />
-              <OneAttack pokemon={pokemon} />
-              <MatchingPokemon
-                pick={pick}
-                onChoose={(entry) => {
-                  pokemonPick.value = pickPokemon(entry);
-                  pokemonMember.value = 'custom';
-                }}
-              />
-            </div>
-          </>
-        ) : (
-          <div class={PART}>
-            <Prompt>Pick a type to see its matchups</Prompt>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function OpponentView(): JSX.Element {
-  const opponent = pickToOpponent(opponentPick.value);
-  return (
-    <div class={`${ui.split} ${ui.columns}`}>
-      <div class={ui.column}>
-        <PokemonPicker
-          label="Opponent"
-          kind="opponent"
-          pick={opponentPick.value}
-          onChange={(pick) => {
-            opponentPick.value = pick;
-          }}
-        />
-      </div>
-      <div class={`${ui.results} ${ui.spread}`}>
-        {opponent ? (
-          <>
-            <div class={PART}>
-              <Section title="Your options">
-                <MatchupGrid pokemon={opponent} opponent />
-                <MatchupNote />
-              </Section>
-            </div>
-            <div class={PART}>
-              <TeamPicks opponent={opponent} />
-              <Choices opponent={opponent} />
-              <Defences pokemon={opponent} title="Damage it takes" />
-              <MatchingPokemon
-                pick={opponentPick.value}
-                onChoose={(entry) => {
-                  opponentPick.value = pickPokemon(entry);
-                }}
-              />
-            </div>
-          </>
-        ) : (
-          <div class={PART}>
-            <Prompt>Pick a type to see what to use against it</Prompt>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-const VIEWS: readonly { readonly value: PokemonView; readonly label: string }[] = [
-  { value: 'own', label: 'My Pokémon' },
-  { value: 'opponent', label: 'Opponent' },
-];
 
 export function PokemonPage(): JSX.Element {
-  // Held here so that looking at an opponent and coming back keeps them.
   const trialState = useAttackTrials();
+  const attacks = useAttacks(game.value);
+  /** The custom Pokémon being made, or null when none is. */
+  const [draft, setDraft] = useState<Pick | null>(null);
+  const [joined, setJoined] = useState<Joined | null>(null);
+  /** Choosing a member to make way, with one pressed or pointed at to preview that. */
+  const [replacing, setReplacing] = useState(false);
+  const [pinned, setPinned] = useState<number | null>(null);
+  const [pointed, setPointed] = useState<number | null>(null);
+  /** The chosen type combination. */
+  const square = useSignal<string | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const shown = shownMember.value;
+  const member = shown === 'custom' ? undefined : team.value[shown];
+  const chosen = member ? withTrial(member, trialState.trials) : pokemonPick.value;
+  const isCustom = chosen.species === undefined && chosen.type1 !== null;
+  const details =
+    attacks.attacks && !draft && chosen.species !== undefined
+      ? attackDetails(attacks.attacks, chosen.species)
+      : null;
+  // Until its attacks are there, it goes by types.
+  const pick = draft ?? (details ? realAttacks(chosen, details) : chosen);
+  const pokemon = pickToPokemon(pick);
+  const unsaved =
+    member !== undefined &&
+    (details ? !sameMoves(pick, realAttacks(member, details)) : trialState.trials.has(member));
+
+  const isReplacing = replacing && member === undefined && team.value.length > 0;
+
+  function compare(comparing: boolean): void {
+    setReplacing(comparing);
+    setPinned(null);
+    setPointed(null);
+    // On a phone the grid is far above the button.
+    const panel = panelRef.current;
+    if (comparing && panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView();
+  }
+  function join(position: number, text: string): void {
+    setJoined({ member: putInTeam(pick, position), text });
+    compare(false);
+  }
+  function show(next: Pick): void {
+    pokemonPick.value = next;
+    pokemonMember.value = 'custom';
+    setDraft(null);
+  }
+  function chooseEntry(entry: DexEntry): void {
+    show(pickPokemon(entry));
+  }
+  function changeAttacks(next: Pick): void {
+    if (member) {
+      const isSame = details ? sameMoves(next, realAttacks(member, details)) : sameAttacks(next, member);
+      trialState.tryAttacks(member, isSame ? null : next);
+    } else pokemonPick.value = next;
+  }
+
   return (
-    <div class={ui.workspace}>
+    <div class={styles.page}>
       <h1>Pokémon</h1>
-      <div class={styles.views}>
-        <Toggle
-          label="View"
-          options={VIEWS}
-          chosen={pokemonView.value}
-          onChoose={(view) => {
-            pokemonView.value = view;
+      <div class={styles.panel}>
+        <PokemonChooser
+          species={member || draft ? undefined : pick.species}
+          custom={isCustom}
+          makingCustom={draft !== null}
+          members={{
+            chosen: member && !draft && typeof shown === 'number' ? shown : null,
+            onChoose: (position) => {
+              pokemonMember.value = position;
+              setDraft(null);
+              compare(false);
+            },
+          }}
+          onChooseEntry={chooseEntry}
+          onMakeCustom={() => {
+            const { type1, type2, attacks: types } = currentPick(chosen).pick;
+            setDraft(draft ? null : isCustom ? { type1, type2, attacks: types } : EMPTY_PICK);
           }}
         />
       </div>
-      {pokemonView.value === 'opponent' ? <OpponentView /> : <OwnView trialState={trialState} />}
+      {pick.type1 === null && !draft ? (
+        <div class={styles.panel}>
+          <Prompt>Choose a Pokémon to see its matchups and attacks</Prompt>
+        </div>
+      ) : (
+        <div class={styles.body}>
+          <div class={`${styles.panel} ${styles.info}`}>
+            <PokemonInfo pick={pick} details={details} />
+          </div>
+          <div class={styles.side}>
+            {draft && (
+              <div class={styles.panel}>
+                <CustomPokemon
+                  draft={draft}
+                  onChange={setDraft}
+                  onUse={() => {
+                    show(draft);
+                  }}
+                  onCancel={() => {
+                    setDraft(null);
+                  }}
+                  onChooseEntry={chooseEntry}
+                />
+              </div>
+            )}
+            {pokemon && !draft && (
+              <>
+                <div ref={panelRef} class={`${styles.panel} ${styles.results}`}>
+                  <div class={styles.coverage}>
+                    {isReplacing ? (
+                      <TeamAfterSwap pick={pick} pokemon={pokemon} position={pointed ?? pinned} />
+                    ) : (
+                      <Section title="Coverage" help={<MatchupHelp />}>
+                        <MatchupGrid pokemon={pokemon} chosen={square} />
+                      </Section>
+                    )}
+                    <div class={styles.attacks}>
+                      <AttackSlots pick={pick} details={details} onChange={changeAttacks} />
+                      <TeamActions
+                        member={member}
+                        trialState={trialState}
+                        unsaved={unsaved}
+                        onUpdate={() => {
+                          if (member) trialState.saveTrial(member, pick);
+                        }}
+                        joined={joined}
+                        onAdd={() => {
+                          join(team.value.length, 'Added to your team.');
+                        }}
+                        replacing={isReplacing}
+                        onReplacing={compare}
+                      />
+                      {isReplacing ? (
+                        <div class={styles.replace}>
+                          <ReplaceMember
+                            pokemon={pokemon}
+                            pinned={pinned}
+                            onPin={setPinned}
+                            onPoint={setPointed}
+                            onReplace={(position) => {
+                              const out = team.value[position];
+                              if (out) join(position, `Took the place of ${memberLabel(out)}.`);
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        <CommonMatchups pokemon={pokemon} chosen={square} />
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div class={styles.panel}>
+                  <AttackChoices pick={pick} onChange={changeAttacks} state={attacks} details={details} />
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

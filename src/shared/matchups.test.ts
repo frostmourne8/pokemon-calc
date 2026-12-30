@@ -39,6 +39,16 @@ describe('matchups', () => {
     expect(matchups(P('Nor'), DEFAULT_CUTOFFS)).toEqual({ good: [], bad: [] });
   });
 
+  it('includes a ratio of exactly the good cutoff, but not of the bad one', () => {
+    // Fire deals Grass 3 and takes 0.75; it deals Ground 1.5 and takes 3.
+    const at = matchups(P('Fir'), { upper: 4, lower: 0.5 });
+    expect(n(at.good)).toContain('Gra');
+    expect(n(at.bad)).not.toContain('Gro');
+    const past = matchups(P('Fir'), { upper: 4.5, lower: 0.6 });
+    expect(n(past.good)).not.toContain('Gra');
+    expect(n(past.bad)).toContain('Gro');
+  });
+
   it('finds good and bad matchups for a single type', () => {
     const { good, bad } = matchups(P('Fir'), DEFAULT_CUTOFFS);
     expect(n(good)).toEqual(['Gra', 'Ice', 'Bug', 'Ste']);

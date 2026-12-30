@@ -6,12 +6,13 @@ import styles from './MemberChoice.module.css';
 
 interface MemberPillProps {
   readonly member: TeamMember;
-  readonly chosen: boolean;
+  /** Missing where a choice isn't kept. */
+  readonly chosen?: boolean;
   readonly onChoose: () => void;
 }
 
 /** A small version of the type plate: the first type's colour, ending in the second's. */
-function MemberPill({ member, chosen, onChoose }: MemberPillProps): JSX.Element {
+export function MemberPill({ member, chosen, onChoose }: MemberPillProps): JSX.Element {
   const { type1, type2 } = currentPick(member).pick;
   return (
     <button

@@ -37,11 +37,44 @@
   }
 }
 
+/* What to go by, and under that what is checked off. */
 .options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: var(--space-2) var(--space-5);
   align-items: center;
+}
+
+.options > :first-child {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+@media (max-width: 26rem) {
+  .options {
+    column-gap: var(--space-3);
+  }
+
+  .options > :first-child button {
+    padding-inline: var(--space-3);
+  }
+}
+
+@media (max-width: 24rem) {
+  .options {
+    column-gap: var(--space-2);
+    font-size: 0.875rem;
+  }
+
+  .options > :first-child button {
+    padding-inline: var(--space-2);
+  }
+}
+
+@media (max-width: 22rem) {
+  .options {
+    grid-template-columns: max-content;
+  }
 }
 
 .checkbox {
@@ -107,6 +140,12 @@
   justify-content: center;
 }
 
+.offerType {
+  display: grid;
+  justify-items: center;
+  gap: 0.125rem;
+}
+
 .offerCounts {
   margin-top: var(--space-1);
   font-weight: 800;
@@ -128,19 +167,70 @@
   font-weight: 500;
 }
 
-/* Keeps its line while empty, so the list stays put. */
-.status {
-  min-height: 1.5rem;
-  color: var(--muted);
-}
+/* As tall with a square chosen as without, so the list stays put. */
+.heading {
+  --help-left: auto;
+  --help-right: 0;
 
-.filter {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
-  min-height: 2.75rem;
-  margin-top: var(--space-2);
+  height: 2.75rem;
+}
+
+.heading > * {
+  flex: none;
+}
+
+/* It belongs to the list. */
+.heading + ul {
+  margin-top: 0;
+}
+
+.heading h3 {
+  font-size: 0.9375rem;
+}
+
+.heading > button {
+  padding-inline: var(--space-3);
+}
+
+/* Two long types and the buttons take all the room there is. */
+@media (max-width: 30rem) {
+  .heading > .covering {
+    display: none;
+  }
+}
+
+@media (max-width: 24rem) {
+  .heading {
+    gap: var(--space-1);
+  }
+
+  .heading > button {
+    padding-inline: var(--space-2);
+  }
+
+  .heading > ul {
+    gap: var(--space-1);
+  }
+
+  .heading > ul span {
+    padding-inline: 0.375rem;
+    font-size: 0.8125rem;
+  }
+}
+
+/* Cut short rather than taking another line. */
+.heading .status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .details {

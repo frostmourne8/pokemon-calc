@@ -6,6 +6,11 @@
   align-content: start;
 }
 
+/* Enough to tell whose attacks are whose. */
+.members {
+  gap: 2rem;
+}
+
 .members:empty {
   display: none;
 }
@@ -15,105 +20,135 @@
   gap: var(--space-3);
 }
 
-.memberHeader {
+/*
+ * Covers the chosen square, so it is framed in the green of covered squares. The frame goes around the
+ * member, just clear of the ring for a highlighted one, and takes no room of its own.
+ */
+.covering {
+  position: relative;
+  isolation: isolate;
+}
+
+.covering::before {
+  content: '';
+  position: absolute;
+  inset: -0.3125rem calc(-1 * var(--space-2));
+  z-index: -1;
+  border: 2px solid var(--covered);
+  border-radius: calc(var(--radius-l) + var(--space-2));
+  background: color-mix(in srgb, var(--covered) 16%, transparent);
+  pointer-events: none;
+}
+
+/* The buttons are stacked, as high as the pill. */
+.row {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
-  align-items: center;
 }
 
-/* Long names wrap rather than widen the page. */
-.memberHeader h2 {
-  display: flex;
-  flex: 1 1 0;
-  gap: var(--space-2);
-  align-items: center;
-  min-width: 8rem;
-  min-height: var(--tap);
-  overflow-wrap: anywhere;
-}
-
-.memberHeader .clickable {
-  cursor: pointer;
-}
-
-/* Two short lines, no taller than the buttons beside them. */
+/* In the colour of the text around it, whatever type that is on. */
 .unique {
   display: grid;
   justify-items: end;
   /* Room for a preview, so that nothing moves for it. */
   min-width: 5rem;
   line-height: 1.2;
-  color: var(--muted);
   font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.unique small {
-  font-size: 0.8125rem;
-}
-
 .unique strong {
-  color: var(--text);
-  font-size: 1.25rem;
+  font-size: 1.5rem;
+  line-height: 1;
 }
 
-.unique .preview strong {
+.unique small {
+  font-size: 0.875rem;
+}
+
+.asking {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Under the name. */
+@container (max-width: 22.5rem) {
+  .unique {
+    justify-items: start;
+    line-height: 1.1;
+  }
+
+  .unique strong {
+    font-size: 1.25rem;
+  }
+}
+
+.buttons {
+  display: grid;
+  position: relative;
+  flex: none;
+  gap: var(--space-2);
+  width: var(--tap);
+}
+
+/* Words need more room, which they take from the end of the pill, so that nothing moves. */
+.words {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
+}
+
+/* The arrow would show between them. */
+.row:has(.words) a {
+  visibility: hidden;
+}
+
+.words button {
+  width: 5.5rem;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.icon {
+  width: 1.375rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.editing {
+  border-color: var(--accent);
   color: var(--accent);
 }
 
-/* The type plate, as a button without a look of its own. */
-.plate {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-l);
-  background: none;
-  text-align: inherit;
+.confirm {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
-.plate:hover {
-  box-shadow:
-    0 0 0 2px var(--bg),
-    0 0 0 4px var(--control-line);
-}
-
-/* The colour that its squares have in the grid. */
-.plate[aria-pressed='true'] {
-  box-shadow:
-    0 0 0 2px var(--bg),
-    0 0 0 6px var(--accent);
-}
-
-.plate:focus-visible {
-  outline-color: var(--text);
-  outline-offset: 7px;
-}
-
-/* On a phone the name has its own line, and the count starts the next one. */
-@media (max-width: 30rem) {
-  .memberHeader h2 {
-    flex-basis: 100%;
-  }
-
-  .unique {
-    justify-items: start;
-    margin-right: auto;
-  }
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
 }
 
 /* Wide windows show the team in a column beside its grid, so more of it fits. */
 @media (min-width: 88rem) and (min-height: 40rem) {
-  .team,
+  .team {
+    gap: var(--space-5);
+  }
+
   .members {
-    gap: var(--space-4);
+    gap: 1.75rem;
   }
 
   .member {
-    --plate-height: 2.75rem;
-    --plate-font: 1.25rem;
     gap: var(--space-2);
   }
 }

@@ -116,13 +116,6 @@ export const GAMES = [
     versionGroups: ['legends-za'],
     dlc: ['mega-dimension'],
   },
-  {
-    id: 'champions',
-    label: 'Champions',
-    name: 'Champions',
-    generation: 9,
-    versionGroups: ['champions'],
-  },
 ] as const satisfies readonly Game[];
 
 export function findGame(id: unknown): Game | undefined {

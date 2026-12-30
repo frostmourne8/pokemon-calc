@@ -15,7 +15,7 @@ export interface TypeGroup<V extends Ratio = Ratio> {
 }
 
 export interface Cutoffs {
-  /** Matchups with a ratio above this are good. */
+  /** Matchups with a ratio of this or more are good. */
   readonly upper: number;
   /** Matchups with a ratio below this are bad. */
   readonly lower: number;
@@ -125,8 +125,9 @@ function ratioAgainst(target: Type, source: Pokemon, attacks: readonly Type[]): 
   return ratioBetween(source, attacks, pureType(target));
 }
 
+/** Never when you can't damage the enemy, even with a cutoff of 0. */
 export function isGood(ratio: Ratio, cutoffs: Cutoffs): boolean {
-  return ratio !== null && ratio > cutoffs.upper;
+  return ratio !== null && ratio > 0 && ratio >= cutoffs.upper;
 }
 
 /** Good wins if the cutoffs overlap. */

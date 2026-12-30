@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Game } from '../../shared/games';
 import { findGame, GAMES, mainGameOf, withDlc } from '../../shared/games';
 import { pokemonTypes } from '../../shared/pokemon';
+import type { TypeName } from '../../shared/types';
 import { chartFor } from '../../shared/types';
 import type { DexEntry } from './pokedex';
 import { inFamilies, nameOfPokemon, commonPairings, linesWith, pairingsFor, pokedexFor, searchPokemon, withTypes } from './pokedex';
@@ -24,6 +25,12 @@ function named(game: Game, name: string): DexEntry | undefined {
 }
 
 describe('pokedexFor', () => {
+  it('knows what kind of Pokémon each is', () => {
+    expect(named(SCARLET, 'Pikachu')?.kind).toBe('Mouse Pokémon');
+    expect(named(SCARLET, 'Gholdengo')?.kind).toBe('Coin Entity Pokémon');
+    expect(GAMES.flatMap(pokedexFor).filter(({ kind }) => !/^\S.* Pokémon$/.test(kind))).toEqual([]);
+  });
+
   it('keeps the games of a generation apart', () => {
     const has = (name: string): readonly string[] =>
       GAMES.filter((game) => game.generation >= 7 && named(withDlc(game), name)).map(({ id }) => id);
@@ -120,6 +127,28 @@ describe('pokedexFor', () => {
     expect(named(mainGameOf(1), 'Gengar')?.learnable).toContain('Gho');
   });
 
+  it('leaves out types that it only has attacks without damage for', () => {
+    // Rain Dance, Sunny Day, Thunder Wave and Toxic.
+    const umbreon = named(SCARLET, 'Umbreon')?.learnable;
+    for (const type of ['Wat', 'Fir', 'Ele', 'Poi']) expect(umbreon).not.toContain(type);
+    // Charm, though Play Rough and others count for those who have them.
+    expect(named(SCARLET, 'Snorlax')?.learnable).not.toContain('Fai');
+    expect(named(SCARLET, 'Azumarill')?.learnable).toContain('Fai');
+  });
+
+  it('leaves out types that need a TM from after the story', () => {
+    const inShield = (name: string): readonly string[] | undefined =>
+      named(gameCalled('sword-shield'), name)?.learnable;
+    // Bounce, Mystical Fire and Giga Drain are only sold at the Battle Tower.
+    expect(inShield('Magikarp')).not.toContain('Fly');
+    expect(inShield('Hatterene')).not.toContain('Fir');
+    expect(inShield('Araquanid')).not.toContain('Gra');
+    // Those with another attack of the type keep it, as do other games.
+    expect(inShield('Gyarados')).toContain('Fly');
+    expect(inShield('Vileplume')).toContain('Gra');
+    expect(named(SCARLET, 'Hatterene')?.learnable).toContain('Fir');
+  });
+
   it('uses only types of the game, and has art for everyone', () => {
     for (const game of GAMES) {
       const { find } = chartFor(game.generation);
@@ -157,8 +186,6 @@ describe('pokedexFor', () => {
       expect(hard('sun-moon', 'Milotic')).toEqual(['Evolves by trading']);
       // Found in the wild there.
       expect(hard('gen-5', 'Milotic')).toEqual([]);
-      // Nothing evolves there.
-      expect(hard('champions', 'Gengar')).toEqual([]);
       expect(hard('brilliant-diamond', 'Milotic')).toEqual([]);
       // Only the usual one is traded.
       expect(hard('scarlet-violet', 'Galarian Slowking', true)).toEqual([]);
@@ -220,6 +247,123 @@ describe('pokedexFor', () => {
     });
   });
 
+  describe('the lowest level to have it at', () => {
+    const level = (id: string, name: string, dlc = false): number | null | undefined => {
+      const game = gameCalled(id);
+      return named(dlc ? withDlc(game) : game, name)?.level;
+    };
+
+    it('is the lowest that it is found at, in any version', () => {
+      expect(level('gen-1', 'Pikachu')).toBe(3);
+      expect(level('gen-1', 'Snorlax')).toBe(30);
+      // In raids, long before it shows up in snowstorms.
+      expect(level('sword-shield', 'Honedge')).toBe(15);
+    });
+
+    it('is where it evolves, unless it is found sooner', () => {
+      expect(level('gen-1', 'Venusaur')).toBe(32);
+      expect(level('gen-3', 'Shedinja')).toBe(20);
+      // Found below the 35 that Honedge evolves at.
+      expect(level('sword-shield', 'Doublade')).toBe(25);
+      // Any level will do for a stone, but friendship takes one more.
+      expect(level('gen-1', 'Raichu')).toBe(3);
+      expect(level('sword-shield', 'Lucario')).toBe(16);
+      // By a move that it learns at 28.
+      expect(level('sword-shield', 'Tsareena')).toBe(28);
+    });
+
+    it('is that of a parent when it is only bred, and 1 from an egg that is given', () => {
+      expect(level('gen-3', 'Pichu')).toBe(level('gen-3', 'Pikachu'));
+      expect(level('sword-shield', 'Toxel')).toBe(1);
+      expect(level('sword-shield', 'Toxtricity')).toBe(30);
+    });
+
+    it('leaves what waits for the Champion until last', () => {
+      // Fog has these only at 60 by then.
+      expect(level('sword-shield', 'Mimikyu')).toBeGreaterThanOrEqual(50);
+      // In the sky from 3, but only for the Champion.
+      expect(level('lets-go', 'Charizard')).toBe(36);
+    });
+
+    it('can be lower with DLC', () => {
+      expect(level('sword-shield', 'Pawniard')).toBe(15);
+      expect(level('sword-shield', 'Pawniard', true)).toBe(10);
+    });
+
+    it('is missing for what no place is known for', () => {
+      expect(level('gen-1', 'Mew')).toBeNull();
+      // Only from HOME.
+      expect(level('scarlet-violet', 'Deoxys', true)).toBeNull();
+    });
+
+    it('is known in every game', () => {
+      const without = GAMES.filter((game) => pokedexFor(game).every((entry) => entry.level === null));
+      expect(without).toEqual([]);
+    });
+
+    it('counts the wild, raids, gifts and trades in Scarlet/Violet', () => {
+      expect(level('scarlet-violet', 'Lechonk')).toBe(2);
+      expect(level('scarlet-violet', 'Sprigatito')).toBe(5);
+      // From chests.
+      expect(level('scarlet-violet', 'Gimmighoul')).toBe(5);
+      // In raids with two stars, a little below the wild.
+      expect(level('scarlet-violet', 'Pawniard')).toBe(20);
+      expect(level('scarlet-violet', 'Meowscarada')).toBe(36);
+      // By using a move that it learns at 35.
+      expect(level('scarlet-violet', 'Annihilape')).toBe(35);
+      expect(level('scarlet-violet', 'Koraidon')).toBe(68);
+    });
+
+    it('tells regional forms and DLC apart in Scarlet/Violet', () => {
+      expect(level('scarlet-violet', 'Galarian Meowth')).toBe(5);
+      expect(level('scarlet-violet', 'Paldean Wooper')).toBeLessThan(10);
+      // In raids with three stars.
+      expect(level('scarlet-violet', 'Alolan Vulpix', true)).toBe(35);
+      expect(level('scarlet-violet', 'Pawniard', true)).toBe(19);
+      // Only one kind of Basculin evolves, first in raids in Kitakami.
+      expect(level('scarlet-violet', 'Basculegion', true)).toBe(35);
+    });
+
+    it('is known without evolutions that take more than a level, too', () => {
+      const plainLevel = (id: string, name: string): number | null | undefined => {
+        const game = findGame(id);
+        return game && named(game, name)?.plainLevel;
+      };
+      // Found, or evolved at a level.
+      expect(plainLevel('scarlet-violet', 'Eevee')).toBe(level('scarlet-violet', 'Eevee'));
+      expect(plainLevel('scarlet-violet', 'Meowscarada')).toBe(36);
+      // Friendship is one way to have it, but it is also in the wild.
+      expect(plainLevel('sword-shield', 'Pikachu')).toBe(10);
+      // Only by a stone, and by an item before the last level.
+      expect(plainLevel('gen-1', 'Vaporeon')).toBeNull();
+      expect(plainLevel('scarlet-violet', 'Armarouge')).not.toBe(level('scarlet-violet', 'Armarouge'));
+    });
+
+    it('goes with whether evolving takes more than a level', () => {
+      const takesMore = (id: string, name: string): boolean | undefined => {
+        const game = findGame(id);
+        return game && named(game, name)?.takesMore;
+      };
+      for (const name of ['Vaporeon', 'Vespiquen', 'Umbreon', 'Armarouge', 'Appletun', 'Gengar', 'Annihilape']) {
+        expect([name, takesMore('scarlet-violet', name)]).toEqual([name, true]);
+      }
+      // From a baby, at a level, at a level into a form for its gender, and not evolved at all.
+      for (const name of ['Pikachu', 'Meowscarada', 'Oinkologne', 'Eevee']) {
+        expect([name, takesMore('scarlet-violet', name)]).toEqual([name, false]);
+      }
+    });
+
+    it('leaves out breeding where there is none', () => {
+      expect(level('legends-arceus', 'Rowlet')).toBe(5);
+      expect(level('legends-arceus', 'Hisuian Decidueye')).toBe(36);
+      expect(level('legends-arceus', 'Hisuian Zorua')).toBe(26);
+      expect(level('legends-za', 'Chikorita')).toBe(5);
+      expect(level('legends-za', 'Fletchling')).toBe(3);
+      expect(level('brilliant-diamond', 'Turtwig')).toBe(5);
+      expect(level('brilliant-diamond', 'Dialga')).toBe(47);
+    });
+  });
+
   it('knows names whatever the game', () => {
     expect(nameOfPokemon(445)).toBe('Garchomp');
     expect(nameOfPokemon(999999)).toBeUndefined();
@@ -257,7 +401,7 @@ describe('pairingsFor', () => {
 
   it('has only combinations that a Pokémon in the game has, each once', () => {
     expect(GAMES.map((game) => keys(withDlc(game)).length)).toEqual(
-      [33, 55, 75, 88, 110, 133, 146, 52, 144, 97, 77, 151, 112, 119],
+      [33, 55, 75, 88, 110, 133, 146, 52, 144, 97, 77, 151, 112],
     );
     for (const game of GAMES) {
       expect(new Set(keys(game))).toEqual(
@@ -290,6 +434,46 @@ describe('common combinations', () => {
       const lines = linesWith(pokemonTypes(pairing).map(({ name }) => name), SCARLET);
       expect(commonPairings(SCARLET).has(pairing)).toBe(lines >= 3);
     }
+  });
+});
+
+describe('up to a level', () => {
+  const SV = mainGameOf(9);
+  const metBy = (maxLevel: number): readonly DexEntry[] =>
+    pokedexFor(SV).filter((entry) => {
+      const level = entry.plainLevel ?? entry.level;
+      return level !== null && level <= maxLevel;
+    });
+
+  it('has only combinations of those met by then, and counts only their lines', () => {
+    for (const maxLevel of [5, 20, 40]) {
+      const met = metBy(maxLevel);
+      const keys = (entries: readonly DexEntry[]): ReadonlySet<string> =>
+        new Set(entries.map(({ types }) => [...types].sort().join('/')));
+      const pairings = pairingsFor(SV, maxLevel);
+      const typesOf = (pairing: (typeof pairings)[number]): readonly TypeName[] =>
+        pokemonTypes(pairing).map(({ name }) => name);
+      expect(new Set(pairings.map((pairing) => [...typesOf(pairing)].sort().join('/')))).toEqual(keys(met));
+      expect(pairings.length).toBeLessThan(pairingsFor(SV).length);
+      for (const pairing of pairings) {
+        const lines = new Set(withTypes(met, typesOf(pairing)).map(({ family }) => family)).size;
+        expect(linesWith(typesOf(pairing), SV, maxLevel)).toBe(lines);
+        expect(commonPairings(SV, maxLevel).has(pairing)).toBe(lines >= 3);
+      }
+    }
+  });
+
+  it('goes by where they are caught, not by how soon a stone could evolve them', () => {
+    // Its line is the only one with these types.
+    const scovillain = named(SV, 'Scovillain');
+    expect(scovillain?.level).toBeLessThan(scovillain?.plainLevel ?? 0);
+    expect(linesWith(['Gra', 'Fir'], SV, scovillain?.level ?? 0)).toBe(0);
+    expect(linesWith(['Gra', 'Fir'], SV, scovillain?.plainLevel ?? 0)).toBe(1);
+  });
+
+  it('leaves the whole game as it was', () => {
+    expect(pairingsFor(SV, null)).toBe(pairingsFor(SV));
+    expect(pairingsFor(SV)).toHaveLength(113);
   });
 });
 

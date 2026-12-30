@@ -1,23 +1,11 @@
+import { parseJson } from './json';
 import type { TeamMember } from './picks';
 import { MAX_TEAM } from './picks';
 import { isRecord, isTeamMember } from './storage';
 
+/** Files with one team, from when that was exported apart from the rest. */
 const FORMAT = 'pokemon-calc-team';
-/** Raise this when the file's shape changes. */
 const VERSION = 1;
-
-/** The team as JSON, for saving to a file. */
-export function teamFileText(team: readonly TeamMember[]): string {
-  return `${JSON.stringify({ format: FORMAT, version: VERSION, team }, null, 2)}\n`;
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-}
 
 /** The team in an exported file, or null when it isn't one. */
 export function parseTeamFile(text: string): readonly TeamMember[] | null {

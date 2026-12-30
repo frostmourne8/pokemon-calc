@@ -2,6 +2,7 @@ import type { JSX } from 'preact';
 import { formatTimes } from '../../shared/format';
 import type { Type } from '../../shared/types';
 import { effectiveness } from '../../shared/types';
+import { Help, HelpRow } from '../components/Help';
 import { chart, game } from '../state/picks';
 import { typeStyle } from '../type-colors';
 import styles from './ChartPage.module.css';
@@ -26,8 +27,13 @@ export function ChartPage(): JSX.Element {
   const { types } = chart.value;
   return (
     <>
-      <h1>Type chart</h1>
-      <p>{`Gen ${game.value.generation}. Rows attack, columns defend. Blank squares are normal damage, 1×.`}</p>
+      <HelpRow>
+        <h1>Type chart</h1>
+        <Help about="the type chart">
+          <p>Rows attack, columns defend. Blank squares are normal damage, 1×.</p>
+        </Help>
+      </HelpRow>
+      <p>{`Gen ${game.value.generation}`}</p>
       <div class={styles.scroller} role="region" aria-label="Type chart table" tabIndex={0}>
         <table class={styles.chart}>
           <thead>

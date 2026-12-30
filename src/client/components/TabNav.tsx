@@ -6,6 +6,7 @@ const TABS = [
   { path: '/', label: 'Pokémon' },
   { path: '/battle', label: 'Battle' },
   { path: '/team', label: 'Team' },
+  { path: '/caught', label: 'Caught' },
   { path: '/chart', label: 'Type chart' },
 ] as const;
 

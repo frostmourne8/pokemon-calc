@@ -1,0 +1,203 @@
+.box {
+  --cap: 6rem;
+  --end: 3.25rem;
+  --slant: 1.25rem;
+
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.pill {
+  display: flex;
+  height: 6rem;
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+/* Plain, since the colours of the types are often those of the Pokémon. */
+.cap {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--cap);
+}
+
+.cap img {
+  display: block;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-2);
+}
+
+/* Cut on the same slant as between two types. */
+.afterCap {
+  margin-inline-start: calc(-0.5 * var(--slant));
+  padding-inline-start: calc(0.5 * var(--slant));
+  clip-path: polygon(var(--slant) 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  padding-inline-start: var(--space-4);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.long {
+  font-size: 1.0625rem;
+}
+
+.longest {
+  font-size: 0.9375rem;
+}
+
+.clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.tail {
+  flex: none;
+  width: var(--end);
+  clip-path: polygon(var(--slant) 0, 100% 0, 100% 100%, 0 100%);
+}
+
+/* Without a look of its own. */
+.highlight {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: none;
+}
+
+.highlight:hover {
+  background: none;
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--control-line);
+}
+
+/* The colour that its squares have in the grid. */
+.highlight[aria-pressed='true'] {
+  background: none;
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 6px var(--accent);
+}
+
+.highlight:focus-visible {
+  outline-color: var(--text);
+  outline-offset: 7px;
+}
+
+.capLink {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--cap) - 0.5 * var(--slant));
+}
+
+/* At the end, on the colour of its last type. */
+.open {
+  display: grid;
+  position: absolute;
+  inset: 0 0 0 auto;
+  place-items: center;
+  width: var(--tap);
+  border-radius: var(--radius-l);
+}
+
+.open svg {
+  width: 1.125rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: translate var(--motion-fast);
+}
+
+.open:hover svg {
+  translate: 0.1875rem;
+}
+
+.open:focus-visible {
+  outline-color: currentcolor;
+  outline-offset: -5px;
+}
+
+/* Only for screen readers. */
+.types {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* What is beside the name goes under it. */
+@container (max-width: 22.5rem) {
+  .cap {
+    width: 5rem;
+  }
+
+  .cap img {
+    width: 5rem;
+    height: 5rem;
+  }
+
+  .capLink {
+    width: 4.375rem;
+  }
+
+  .main {
+    flex-direction: column;
+    gap: 0.125rem;
+    align-items: stretch;
+    justify-content: center;
+    padding-inline-start: var(--space-3);
+  }
+
+  .name {
+    flex: none;
+  }
+
+  .clamp {
+    -webkit-line-clamp: 2;
+  }
+
+  .longest {
+    font-size: 0.8125rem;
+  }
+
+  .longest .clamp {
+    -webkit-line-clamp: 3;
+  }
+
+  .tail {
+    width: 2.75rem;
+  }
+}

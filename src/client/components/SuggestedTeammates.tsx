@@ -1,30 +1,33 @@
 import { batch } from '@preact/signals';
-import type { JSX } from 'preact';
+import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { gameWithoutIt } from '../../shared/games';
 import { pokemonTypes } from '../../shared/pokemon';
+import { startersOf } from '../pokedex/starters';
 import type { SuggestedLine, Suggestion, SuggestOptions, Taken } from '../pokedex/teammates';
-import { suggestTeammates } from '../pokedex/teammates';
+import { isCaught, suggester, suggestTeammates } from '../pokedex/teammates';
+import { caughtHere } from '../state/caught';
 import type { TeamMember } from '../state/picks';
 import {
   addToTeam,
   coverageSquare,
   givenName,
   MAX_TEAM,
-  pickPokemon,
-  pickToPokemon,
   previewedMember,
+  suggestCaught,
   suggestExtras,
   team,
 } from '../state/picks';
-import { alreadyCovered, kindOf, pairingName } from '../suggestion-text';
+import { gameAttacks, pickToPokemon, suggestedAttacks } from '../state/pick-attacks';
+import { kindOf, noGaps, pairingName } from '../suggestion-text';
 import { HardToGetMarks } from './HardToGet';
 import type { Family, FamilyMember } from './PokemonFamilies';
 import { PokemonFamilies } from './PokemonFamilies';
+import { ListHeading } from './ListHeading';
+import { Starters } from './Starters';
 import type { Loser } from './SuggestionDetails';
 import { SuggestionDetails } from './SuggestionDetails';
 import { SuggestionCounts } from './SuggestionCounts';
-import styles from './Suggestions.module.css';
 
 interface SuggestedTeammatesProps {
   readonly options: SuggestOptions;
@@ -32,15 +35,32 @@ interface SuggestedTeammatesProps {
   readonly teamKey: string;
 }
 
-/** Real Pokémon that would cover the most of what the team doesn't, with the attacks to do it. */
+/** Real Pokémon that would cover the most of what the team doesn't, with the best attacks for that they can have. */
 export function SuggestedTeammates({ options, teamKey }: SuggestedTeammatesProps): JSX.Element {
   const [added, setAdded] = useState<string | null>(null);
-  const { cutoffs, game, goal, required } = options;
+  const { cutoffs, game, goal, maxLevel, required } = options;
   const useExtras = suggestExtras.value;
+  const caught = suggestCaught.value ? caughtHere.value : null;
+  const limits = { caught, maxLevel };
+  const attacks = gameAttacks.value;
+  const source = suggestedAttacks(useExtras);
   const { gapCount, canCover, lines } = useMemo(
-    () => suggestTeammates(options, useExtras),
+    () => suggestTeammates(options, source, limits),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- teamKey stands for members
-    [teamKey, cutoffs, game, goal, required, useExtras],
+    [teamKey, cutoffs, game, goal, required, useExtras, caught, maxLevel, attacks],
+  );
+  const empty = team.value.length === 0;
+  const starters = useMemo(
+    () =>
+      empty
+        ? {
+            sets: startersOf(game),
+            // The chosen square is a filter, which these are left out of.
+            suggest: suggester({ ...options, required: undefined }, source),
+          }
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nobody is on the team
+    [empty, cutoffs, game, goal, useExtras, maxLevel, attacks],
   );
   useEffect(
     () => () => {
@@ -49,49 +69,46 @@ export function SuggestedTeammates({ options, teamKey }: SuggestedTeammatesProps
     [],
   );
   const full = team.value.length >= MAX_TEAM;
-  const everyone = lines.flatMap(({ members }) => members);
-  const fadedReasons = [
-    ...(everyone.some(({ adds }) => !adds) ? ['add nothing'] : []),
-    ...(everyone.some(({ coversRequired }) => !coversRequired) ? ["don't cover the chosen square"] : []),
-  ];
   const kind = kindOf(goal);
 
-  function introText(): string {
-    if (full) return 'Your team is full. Remove someone to add one of these, or see the suggested attacks.';
-    const attacks = useExtras ? 'the best four attack types it can learn' : 'only its own types';
-    return `Each number is how many more ${kind}type combinations it would cover, using ${attacks}. Choose one to add it.`;
-  }
-
   /** Why there is nobody to suggest. */
-  function emptyText(): string {
-    const limit = useExtras ? 'at this cutoff' : 'with only its own types';
-    if (gapCount === 0) return alreadyCovered(goal);
-    if (!required) return `No Pokémon adds any ${kind}coverage ${limit}.`;
+  function emptyText(): ComponentChildren {
+    if (caught?.size === 0) {
+      return (
+        <>
+          {`You haven't checked off any Pokémon in ${game.name}. Do that on the `}
+          <a href="/caught">Caught</a> tab.
+        </>
+      );
+    }
+    const byLevel = maxLevel === null ? '' : ` ${caught ? 'and' : 'you'} can have by level ${maxLevel}`;
+    const nobody = `No Pokémon${caught ? " you've caught" : ''}${byLevel}`;
+    const limit = useExtras ? 'at this cutoff' : 'without extra attacks';
+    if (gapCount === 0) return noGaps(options);
+    if (!required) return `${nobody} adds any ${kind}coverage ${limit}.`;
     return canCover
-      ? `No Pokémon that covers ${pairingName(required)} adds any ${kind}coverage.`
-      : `No Pokémon covers ${pairingName(required)} ${limit}.`;
+      ? `${nobody} that covers ${pairingName(required)} adds any ${kind}coverage.`
+      : `${nobody} covers ${pairingName(required)} ${limit}.`;
   }
 
-  function toMember(suggestion: Suggestion, best: Suggestion): FamilyMember {
-    const { entry, types, attacks, filled, common, coversRequired, adds } = suggestion;
+  function toMember(suggestion: Suggestion, best?: Suggestion): FamilyMember {
+    const { entry, pick, types, filled, common, coversRequired, adds, available } = suggestion;
+    const { level } = entry;
     const caveat =
       required && !coversRequired ? `, but doesn't cover ${pairingName(required)}` : '';
-    const member: TeamMember = {
-      ...pickPokemon(entry),
-      attacks: attacks.map(({ name }) => name),
-      name: entry.name,
-    };
+    const member: TeamMember = { ...pick, name: entry.name };
     return {
       id: entry.id,
       name: entry.name,
       types,
       stage: entry.stage,
-      label: `Add ${entry.name}, covers ${filled} more, ${common} common${caveat}${entry.hardToGet.map(({ text }) => `, ${text.charAt(0).toLowerCase()}${text.slice(1)}`).join('')}`,
+      label: `Add ${entry.name}, covers ${filled} more, ${common} common${caveat}${level === null ? '' : `, from level ${level}`}${isCaught(entry, limits) ? '' : ', not caught'}${entry.hardToGet.map(({ text }) => `, ${text.charAt(0).toLowerCase()}${text.slice(1)}`).join('')}`,
       note: <SuggestionCounts fill={suggestion} goal={goal} />,
+      corner: level === null ? undefined : `Lv. ${level}`,
       marks: <HardToGetMarks reasons={entry.hardToGet} />,
       disabled: full,
       ...(suggestion === best ? { look: 'best' as const } : {}),
-      ...(coversRequired && adds ? {} : { look: 'dimmed' as const }),
+      ...(coversRequired && adds && available ? {} : { look: 'dimmed' as const }),
       onChoose: () => {
         batch(() => {
           previewedMember.value = null;
@@ -105,6 +122,11 @@ export function SuggestedTeammates({ options, teamKey }: SuggestedTeammatesProps
         previewedMember.value = active ? member : null;
       },
     };
+  }
+
+  /** You can always have these, so they never fade, whatever the list is narrowed to. */
+  function toStarter(suggestion: Suggestion): FamilyMember {
+    return toMember({ ...suggestion, adds: true, available: true });
   }
 
   function toLoser({ index, count }: Taken): readonly Loser[] {
@@ -133,18 +155,14 @@ export function SuggestedTeammates({ options, teamKey }: SuggestedTeammatesProps
 
   return (
     <>
-      <p>
-        {introText()}
-        {fadedReasons.length > 0 && ` Faded ones ${fadedReasons.join(' or ')}.`}
-      </p>
-      <p role="status" class={styles.status}>
-        {added !== null && `Added ${added} to your team.`}
-      </p>
+      {starters && <Starters sets={starters.sets} toMember={(entry) => toStarter(starters.suggest(entry))} />}
+      <ListHeading required={required} status={added !== null && `Added ${added}.`} />
+      {full && <p>Your team is full. Remove someone to add one of these, or see the suggested attacks.</p>}
       {lines.length === 0 ? (
         <p>{emptyText()}</p>
       ) : (
         <PokemonFamilies
-          key={`${gameWithoutIt(game)} ${goal} ${useExtras} ${required ? pairingName(required) : ''}`}
+          key={`${gameWithoutIt(game)} ${goal} ${useExtras} ${caught !== null} ${maxLevel ?? ''} ${required ? pairingName(required) : ''}`}
           label="Suggested teammates"
           families={lines.map(toFamily)}
         />

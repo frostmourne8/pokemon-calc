@@ -40,8 +40,9 @@ it('covers a pair when the damage dealt beats the damage taken by more than the 
   expect(coveredBy(['Fir'], { upper: 1.9, lower: 0.5 })('Nor/Gra')).toEqual([0]);
 });
 
-it('does not count a pair at exactly the cutoff', () => {
-  expect(coveredBy(['Fir'], { upper: 2, lower: 0.5 })('Nor/Gra')).toEqual([]);
+it('counts a pair at exactly the cutoff', () => {
+  expect(coveredBy(['Fir'], { upper: 2, lower: 0.5 })('Nor/Gra')).toEqual([0]);
+  expect(coveredBy(['Fir'], { upper: 2.5, lower: 0.5 })('Nor/Gra')).toEqual([]);
 });
 
 it('counts immunity in pairs', () => {

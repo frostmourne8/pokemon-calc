@@ -16,20 +16,12 @@ export function formatTimes(value: number): string {
   return `${Number(value.toFixed(MAX_DECIMALS))}×`;
 }
 
-function formatRatio(ratio: Ratio, formatNumber: (value: number) => string): string {
+export function formatRatioPercent(ratio: Ratio): string {
   if (ratio === null) return 'Impossible';
   if (ratio === Infinity) return 'Invincible';
   if (ratio === 0) return 'Immune';
   if (ratio === 1) return 'Even';
-  return formatNumber(ratio);
-}
-
-export function formatRatioPercent(ratio: Ratio): string {
-  return formatRatio(ratio, formatPercent);
-}
-
-export function formatRatioTimes(ratio: Ratio): string {
-  return formatRatio(ratio, formatTimes);
+  return formatPercent(ratio);
 }
 
 /** The CLI's own notation: `Type1/Type2[Other,Attacks]`. */

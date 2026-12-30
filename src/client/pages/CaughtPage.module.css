@@ -1,0 +1,140 @@
+/* Stays at hand while the list scrolls under it. */
+.filter {
+  position: sticky;
+  top: 0;
+  /* Above an open card too. */
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  margin-block: var(--space-4) var(--space-3);
+  padding-block: var(--space-2);
+  background: var(--bg);
+}
+
+.filter input {
+  flex: 1;
+  min-width: 10rem;
+  max-width: 24rem;
+}
+
+.count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.groupHeading {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-block: var(--space-5) var(--space-2);
+}
+
+section:first-child > .groupHeading {
+  margin-top: 0;
+}
+
+.groupHeading > :not(.track) {
+  white-space: nowrap;
+}
+
+/* Gives way to the words on a phone. */
+.track {
+  flex: 0 1 8rem;
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.progress {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--motion-fast);
+}
+
+.box {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-width: 0;
+  padding: var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+
+.box:hover {
+  border-color: var(--control-line);
+}
+
+.box input {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  /* Over the picture, which a fade would otherwise put on top. */
+  z-index: 1;
+  /* Keeps a focused one out from under the filter. */
+  scroll-margin-top: 8rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.level {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  z-index: 1;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.caught .level {
+  color: var(--text);
+}
+
+/* Those still to catch step back, but stay easy to read. */
+.box:not(.caught) {
+  color: var(--muted);
+}
+
+.box:not(.caught) img {
+  filter: grayscale(0.6);
+  opacity: 0.6;
+}
+
+.caught {
+  border-color: color-mix(in srgb, var(--type-1) 70%, var(--text));
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--type-1) 38%, var(--surface)) 50%,
+    color-mix(in srgb, var(--type-2) 38%, var(--surface)) 50%
+  );
+}
+
+.name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 30rem) {
+  .filter label {
+    width: 100%;
+  }
+
+  .box {
+    font-size: 0.75rem;
+  }
+}

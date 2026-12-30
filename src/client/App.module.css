@@ -9,30 +9,6 @@
   margin-inline: auto;
 }
 
-/* What applies to every tab. */
-.settings {
-  display: flex;
-  justify-content: flex-end;
-  min-width: 0;
-}
-
-/* The settings go above the tabs when they don't fit side by side. */
-@media (max-width: 72rem) {
-  .bar {
-    flex-direction: column-reverse;
-  }
-
-  .settings {
-    justify-content: space-between;
-  }
-}
-
-@media (max-width: 45rem) {
-  .settings {
-    flex-direction: column;
-  }
-}
-
 .main {
   display: grid;
   gap: var(--space-5);

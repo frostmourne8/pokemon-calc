@@ -5,7 +5,9 @@ import type { AttackReport, Ratio } from '../../shared/matchups';
 import type { Pokemon } from '../../shared/pokemon';
 import type { AttackTrials } from '../state/attack-trials';
 import { withTrial } from '../state/attack-trials';
-import { battleMember, memberLabel, pickToPokemon, team } from '../state/picks';
+import { battleMember, memberLabel, team } from '../state/picks';
+import { pickToPokemon } from '../state/pick-attacks';
+import { Help } from './Help';
 import { Section } from './Results';
 import styles from './TeamRanking.module.css';
 import { TypeChip } from './TypeChip';
@@ -46,11 +48,15 @@ export function TeamRanking({ opponent, trials, onChoose }: TeamRankingProps): J
     opponent,
   );
   return (
-    <Section title="Your team against this opponent">
-      <p class={styles.help}>
-        Best first, by damage dealt compared with damage taken, using each member&apos;s attacks.
-        Choose one to battle with it.
-      </p>
+    <Section
+      title="Your team against this opponent"
+      help={
+        <Help about="the ranking">
+          <p>Best first, by damage dealt compared with damage taken, using each member&apos;s attacks.</p>
+          <p>Choose one to battle with it.</p>
+        </Help>
+      }
+    >
       <ol class={styles.ranking} aria-label="Team ranking">
         {ranked.map(({ memberIndex, rank, summary }) => {
           const member = members[memberIndex];

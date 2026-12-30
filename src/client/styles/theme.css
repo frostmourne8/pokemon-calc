@@ -18,6 +18,7 @@
   /* Matchup grades. The green and red differ in brightness too, for colour-blind readers. */
   --common: color-mix(in srgb, var(--text) 60%, transparent);
   --good: #15803d;
+  --good-text: #15703a;
   --neutral: #eeeff3;
   --bad: #8f1414;
   --on-grade: rgb(255 255 255 / 80%);
@@ -59,6 +60,7 @@
     --on-covered: #161a2e;
     --strong-soft: #235c36;
     --good: #23954e;
+    --good-text: #6ddc95;
     --neutral: #2b3043;
     --bad: #9c2020;
     --weak-soft: #6d2f2b;

@@ -1,15 +1,15 @@
 import { expect, it } from 'vitest';
 import type { TeamMember } from './picks';
 import { EMPTY_PICK } from './picks';
-import { parseTeamFile, teamFileText } from './team-file';
+import { parseTeamFile } from './team-file';
 
 const FIRE: TeamMember = { type1: 'Fir', type2: 'Fly', attacks: ['Ele'], name: 'Blaze' };
 const file = (changes: object): string =>
   JSON.stringify({ format: 'pokemon-calc-team', version: 1, team: [FIRE], ...changes });
 
-it('reads back exactly what it wrote', () => {
+it('reads a team as it was exported', () => {
   const team = [FIRE, EMPTY_PICK, { ...EMPTY_PICK, type1: 'Wat' as const }];
-  expect(parseTeamFile(teamFileText(team))).toEqual(team);
+  expect(parseTeamFile(file({ team }))).toEqual(team);
 });
 
 it('keeps only the parts of a member it knows', () => {
@@ -32,5 +32,5 @@ it.each([
 
 it('keeps which Pokémon a member is', () => {
   const garchomp = { type1: 'Dra', type2: 'Gro', attacks: [], species: 445, name: 'Garchomp' } as const;
-  expect(parseTeamFile(teamFileText([garchomp]))).toEqual([garchomp]);
+  expect(parseTeamFile(file({ team: [garchomp] }))).toEqual([garchomp]);
 });

@@ -124,7 +124,7 @@ export function SuggestionDetails(props: SuggestionDetailsProps): JSX.Element {
         {extras.length > 0 && (
           <>
             <span>with</span>
-            <ul role="list" aria-label={`Extra attacks for ${name}`}>
+            <ul role="list" aria-label={`Attacks of other types for ${name}`}>
               {extras.map((type) => (
                 <li key={type.name} class={styles.extra}>
                   <TypeChip type={type} outlined />

@@ -3,6 +3,7 @@ import { mainGameOf, withDlc } from '../../shared/games';
 import { names } from '../../shared/test-support';
 import { findPokemon } from '../pokedex/pokedex';
 import type { Pick } from './picks';
+import { pickToPokemon } from './pick-attacks';
 import {
   currentPick,
   editMember,
@@ -10,7 +11,6 @@ import {
   chosenGame,
   pickPokemon,
   pickToOpponent,
-  pickToPokemon,
   includeDlc,
   resetPicks,
   toggleAttack,

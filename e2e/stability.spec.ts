@@ -1,9 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNothingMoves } from './support/movement';
-
-const inGroup = (page: Page, group: string, name: string): Locator =>
-  page.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true });
+import { inSettings } from './support/settings';
+import { addCustom } from './support/team';
 
 /** Clicks each button in a group, expecting nothing to move. */
 async function clickAll(
@@ -22,27 +21,23 @@ async function clickAll(
 
 async function buildTeam(page: Page, members: readonly (readonly string[])[]): Promise<void> {
   await page.goto('/team');
-  for (const [index, types] of members.entries()) {
-    await page.getByRole('button', { name: 'Add Pokémon' }).click();
-    const picker = page.getByRole('group', { name: `Pokémon ${index + 1}`, exact: true });
-    for (const type of types) {
-      await picker.getByRole('group', { name: 'Types' }).getByRole('button', { name: type }).click();
-    }
-  }
+  for (const types of members) await addCustom(page, types);
 }
 
 /** Takes the cutoffs from one end to the other, expecting nothing to move, and back to the defaults. */
-async function stepCutoffs(page: Page): Promise<void> {
-  for (const [name, presses] of [
-    ['Lower good above', 6],
-    ['Raise good above', 6],
-    ['Lower bad below', 1],
-    ['Raise bad below', 1],
-  ] as const) {
-    for (let press = 1; press <= presses; press += 1) {
-      await expectNothingMoves(page, `${name}, ${press}`, () => page.getByRole('button', { name }).click());
+async function stepCutoffs(page: Page, ignore?: string): Promise<void> {
+  await inSettings(page, async () => {
+    for (const [name, presses] of [
+      ['Lower good cutoff', 6],
+      ['Raise good cutoff', 6],
+      ['Lower bad cutoff', 1],
+      ['Raise bad cutoff', 1],
+    ] as const) {
+      for (let press = 1; press <= presses; press += 1) {
+        await expectNothingMoves(page, `${name}, ${press}`, () => page.getByRole('button', { name }).click(), ignore);
+      }
     }
-  }
+  });
 }
 
 const WIDE_ATTACKS = ['Electric', 'Fighting', 'Psychic', 'Ground'];
@@ -50,17 +45,33 @@ const TEAM = [['Fire', 'Flying'], ['Water', 'Ground'], ['Electric', 'Steel'], ['
 
 test('choosing types, attacks, cutoffs and squares moves nothing on the Pokémon tab', async ({ page }) => {
   await page.goto('/');
-  for (const [view, attacks] of [['My Pokémon', 'Attacks'], ['Opponent', 'Extra attacks']] as const) {
-    await inGroup(page, 'View', view).click();
-    await clickAll(page, page, 'Types', ['Dragon', 'Fairy']);
-    await clickAll(page, page, attacks, WIDE_ATTACKS);
-    await clickAll(page, page, 'Types', ['Fairy', 'Rock', 'Dragon', 'Ghost']);
-    await stepCutoffs(page);
-    for (const square of ['0-0', '6-14', '2-8', '17-0']) {
-      await expectNothingMoves(page, `square ${square}`, () =>
-        page.locator(`[data-square="${square}"]`).click(),
-      );
-    }
+  await page.getByRole('button', { name: 'Make a custom Pokémon' }).click();
+  // Where everything is stacked, the plate comes after the Pokémon with these types.
+  const stacked = (page.viewportSize()?.width ?? 0) < 896;
+  const plate = stacked ? '[data-testid="type-callout"]' : undefined;
+  await clickAll(page, page, 'Types', ['Dragon', 'Fairy', 'Fairy', 'Rock', 'Dragon', 'Ghost'], plate);
+  await page.getByRole('button', { name: 'Use this Pokémon' }).click();
+  for (const name of WIDE_ATTACKS) {
+    const button = page.getByRole('group', { name: 'Attacks', exact: true }).getByRole('button', { name });
+    await expectNothingMoves(page, `Attacks: ${name}`, () => button.click());
+  }
+  // The lists of common matchups are above the attacks to choose, and unusual cutoffs can put nearly all in one.
+  await stepCutoffs(page, stacked ? 'main' : '[role="group"][aria-label="Attacks"]');
+  for (const square of ['0-0', '6-14', '2-8', '17-0']) {
+    await expectNothingMoves(page, `square ${square}`, () =>
+      page.locator(`[data-square="${square}"]`).click(),
+    );
+  }
+});
+
+test('choosing real attacks moves nothing', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Search by name' }).fill('Garchomp');
+  await page.getByRole('option', { name: /Garchomp/ }).first().click();
+  await page.getByText('From TMs').click();
+  const table = page.getByRole('table', { name: 'From TMs' });
+  for (const name of [/^Fire Fang/, /^Iron Head/, /^Fire Blast/, /^Iron Head/, /^Surf/, /^Surf/]) {
+    await expectNothingMoves(page, String(name), () => table.getByRole('button', { name }).click());
   }
 });
 
@@ -75,8 +86,8 @@ test('setting up a battle moves nothing', async ({ page }) => {
   for (const name of ['Fire/Flying', 'Water/Ground', 'Fighting', 'Electric/Steel']) {
     await expectNothingMoves(page, `ranking: ${name}`, () =>
       page.getByRole('button', { name: `Battle with ${name}`, exact: true }).click(),
-      // The controls for trying attacks appear above it on small screens.
-      name === 'Fire/Flying' ? ranking : undefined,
+      // The details appear above it, and on small screens the controls for trying attacks.
+      name === 'Fire/Flying' ? `section:has(${ranking})` : undefined,
     );
   }
   await clickAll(page, page, 'Try attacks', ['Fighting', 'Psychic', 'Ground', 'Dragon'], ranking);
@@ -91,9 +102,12 @@ test('setting up a battle moves nothing', async ({ page }) => {
 
 test('editing and highlighting move nothing on the Team tab', async ({ page }) => {
   await buildTeam(page, TEAM);
-  const picker = page.getByRole('group', { name: 'Pokémon 4', exact: true });
-  await clickAll(page, picker, 'Types', ['Psychic', 'Psychic']);
-  await clickAll(page, picker, 'Attacks', ['Electric', 'Psychic', 'Ground', 'Dragon']);
+  await page.getByRole('button', { name: 'Edit Pokémon 4' }).click();
+  const attacks = page.getByRole('group', { name: 'Attacks', exact: true });
+  // The numbers are part of their names.
+  for (const name of ['Electric', 'Psychic', 'Ground', 'Dragon']) {
+    await expectNothingMoves(page, `Attacks: ${name}`, () => attacks.getByRole('button', { name }).click());
+  }
   for (const number of [1, 2]) {
     await expectNothingMoves(page, `highlight ${number}`, () =>
       page.getByRole('button', { name: `Highlight Pokémon ${number}` }).click(),
@@ -111,14 +125,54 @@ test('editing and highlighting move nothing on the Team tab', async ({ page }) =
     version: 1,
     team: [{ type1: 'Fir', type2: null, attacks: [] }],
   };
-  await page.getByLabel('Team file to import').setInputFiles({
+  await page.getByLabel('File to import').setInputFiles({
     name: 'my-team.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(file)),
   });
-  await expect(page.getByText('Imported 1 Pokémon')).toBeVisible();
+  await expect(page.getByText('Imported 1 team')).toBeAttached();
   await page.getByRole('button', { name: 'Edit Pokémon 1' }).click();
-  await clickAll(page, page, 'Types', ['Water']);
+  await expectNothingMoves(page, 'Attacks: Water', () => attacks.getByRole('button', { name: 'Water' }).click());
+});
+
+// The first has mostly what others evolve from, the second mostly what evolved.
+for (const section of ['Level 10–19', 'Level 30–39']) test(`opening a card in ${section} moves no other card and stays on the page`, async ({ page }) => {
+  await page.goto('/caught');
+  const openers = page.getByRole('region', { name: section }).getByRole('button', { name: /^The rest of/ });
+  const settled = (): Promise<unknown> =>
+    page.evaluate(() => Promise.allSettled(document.getAnimations().map(({ finished }) => finished)));
+  // A whole row of them on any screen, so that some are at each edge.
+  for (let index = 0; index < 12; index += 1) {
+    const opener = openers.nth(index);
+    await opener.scrollIntoViewIfNeeded();
+    const place = opener.locator('xpath=ancestor::li');
+    const edges = async (locator: Locator): Promise<readonly [left: number, right: number]> => {
+      const { x = NaN, width = NaN } = (await locator.boundingBox()) ?? {};
+      return [x, x + width];
+    };
+    const [placeLeft, placeRight] = await edges(place);
+    const [, listRight] = await edges(opener.locator('xpath=ancestor::ul'));
+    // Always on the right.
+    expect(Math.abs((await edges(opener))[1] - placeRight)).toBeLessThan(3);
+    await expectNothingMoves(page, `card ${index}`, () => opener.press('Enter'), 'li:has([aria-expanded="true"])');
+    const panel = page.getByRole('group', { name: /^The rest of/ });
+    await expect(panel).toHaveCount(1);
+    await settled();
+    for (const label of await panel.locator('label').all()) {
+      const { x = -1, width = 0 } = (await label.boundingBox()) ?? {};
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x + width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+    }
+    // To the right too, unless that takes more room than there is.
+    const shown = await Promise.all((await place.locator('label').all()).map(edges));
+    const opensRight = Math.min(...shown.map(([left]) => left)) >= placeLeft;
+    const fillsUp = Math.max(...shown.map(([, right]) => right)) > listRight - 12;
+    expect(opensRight || fillsUp).toBe(true);
+    await opener.press('Enter');
+    await expect(panel).toHaveCount(0);
+    // Back in its place before the next one is measured.
+    await settled();
+  }
 });
 
 test('pointing at suggestions changes the counts and moves nothing', async ({ page }, { project }) => {
@@ -142,7 +196,7 @@ test('pointing at suggestions changes the counts and moves nothing', async ({ pa
 
 test('changing tab leaves the tab names where they are', async ({ page }) => {
   await page.goto('/');
-  for (const name of ['Battle', 'Team', 'Type chart', 'Pokémon']) {
+  for (const name of ['Battle', 'Team', 'Caught', 'Type chart', 'Pokémon']) {
     await expectNothingMoves(page, `tab ${name}`, async () => {
       await page.getByRole('link', { name, exact: true }).click();
       await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
@@ -152,7 +206,6 @@ test('changing tab leaves the tab names where they are', async ({ page }) => {
 
 test('searching by name moves nothing', async ({ page }) => {
   await page.goto('/');
-  await inGroup(page, 'Types', 'Fire').click();
   const search = page.getByLabel('Search by name');
   await expectNothingMoves(page, 'typing a name', () => search.fill('garch'));
   await expectNothingMoves(page, 'going back', () => search.press('Escape'));

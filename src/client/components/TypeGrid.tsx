@@ -1,5 +1,5 @@
 import type { Signal } from '@preact/signals';
-import type { JSX } from 'preact';
+import type { ComponentChildren, JSX, RefObject } from 'preact';
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { pairingKey } from '../../shared/team';
 import type { Type } from '../../shared/types';
@@ -19,7 +19,15 @@ export interface GridSquare {
   /** Shown under the grid when the square is chosen. */
   readonly details: string;
   readonly className: string | undefined;
-  readonly text?: string;
+  readonly text?: ComponentChildren;
+}
+
+/** A type combination that isn't met, but still has something to show. */
+export interface GridBlank {
+  readonly types: readonly Type[];
+  /** Added to the types, on hover and for screen readers. */
+  readonly summary: string;
+  readonly className: string | undefined;
 }
 
 interface Position {
@@ -61,15 +69,20 @@ function typeNames(types: readonly Type[]): string {
 }
 
 /** How common the combination is, with the number behind it. */
-function rarity({ types, common }: GridSquare): string {
-  const lines = linesWith(types.map(({ name }) => name), game.value);
+function rarity({ types, common }: GridSquare, maxLevel: number | null): string {
+  const lines = linesWith(types.map(({ name }) => name), game.value, maxLevel);
   return `${common ? 'Common' : 'Rare'}: ${lines} evolution ${lines === 1 ? 'line' : 'lines'}`;
 }
 
-function Details({ square, prompt }: { readonly square: GridSquare | undefined; readonly prompt: string }): JSX.Element {
+interface DetailsProps {
+  readonly square: GridSquare | undefined;
+  readonly maxLevel: number | null;
+}
+
+function Details({ square, maxLevel }: DetailsProps): JSX.Element {
   return (
     <div class={styles.details} role="status">
-      {square ? (
+      {square && (
         <>
           <span class={styles.chips}>
             {square.types.map((type) => (
@@ -77,10 +90,8 @@ function Details({ square, prompt }: { readonly square: GridSquare | undefined; 
             ))}
           </span>
           <span>{square.details}</span>
-          <span class={styles.rarity}>{rarity(square)}</span>
+          <span class={styles.rarity}>{rarity(square, maxLevel)}</span>
         </>
-      ) : (
-        prompt
       )}
     </div>
   );
@@ -89,16 +100,23 @@ function Details({ square, prompt }: { readonly square: GridSquare | undefined; 
 interface TypeGridProps {
   /** One for each type combination to show; the rest are left blank. */
   readonly squares: readonly GridSquare[];
+  /** What to show in the blanks; the rest have nothing. */
+  readonly blanks?: readonly GridBlank[];
   /** The `pairingKey` of the chosen square, or null. */
   readonly chosen: Signal<string | null>;
-  /** Shown until a square is chosen. */
-  readonly prompt: string;
   /** Some squares are highlighted, so the other covered ones step back. */
   readonly fadeOthers?: boolean;
+  /** The squares are for what is met by this level; null for any. */
+  readonly maxLevel?: number | null;
+  /** For the box around the table. */
+  readonly boxRef?: RefObject<HTMLDivElement | null>;
 }
 
+const NO_BLANKS: readonly GridBlank[] = [];
+
 /** A square for each one- and two-type enemy given; single types run down the diagonal. */
-export function TypeGrid({ squares, chosen, prompt, fadeOthers = false }: TypeGridProps): JSX.Element {
+export function TypeGrid(props: TypeGridProps): JSX.Element {
+  const { squares, blanks = NO_BLANKS, chosen, fadeOthers = false, maxLevel = null, boxRef } = props;
   const { types } = chart.value;
   const last = types.length - 1;
   const [focused, setFocusable] = useState<Position>({ row: 0, column: 0 });
@@ -107,6 +125,10 @@ export function TypeGrid({ squares, chosen, prompt, fadeOthers = false }: TypeGr
   const byKey = useMemo(
     () => new Map(squares.map((square) => [pairingKey(square.types), square] as const)),
     [squares],
+  );
+  const blankByKey = useMemo(
+    () => new Map(blanks.map((blank) => [pairingKey(blank.types), blank] as const)),
+    [blanks],
   );
 
   function hasSquare({ row, column }: Position): boolean {
@@ -139,9 +161,14 @@ export function TypeGrid({ squares, chosen, prompt, fadeOthers = false }: TypeGr
     const key = pairingKey([rowType, columnType]);
     const square = byKey.get(key);
     if (!square) {
+      const blank = blankByKey.get(key);
+      const text = blank && `${typeNames(blank.types)}: ${blank.summary}`;
       return (
         <td key={columnType.name}>
-          <div class={styles.blank} />
+          <div
+            class={`${styles.blank} ${blank?.className ?? ''}`}
+            {...(text !== undefined && { role: 'img', 'aria-label': text, title: text })}
+          />
         </td>
       );
     }
@@ -174,7 +201,7 @@ export function TypeGrid({ squares, chosen, prompt, fadeOthers = false }: TypeGr
 
   return (
     <>
-      <div class={styles.scroller}>
+      <div class={styles.scroller} {...(boxRef && { ref: boxRef, tabIndex: -1 })}>
         <table
           ref={tableRef}
           role="grid"
@@ -207,7 +234,7 @@ export function TypeGrid({ squares, chosen, prompt, fadeOthers = false }: TypeGr
       </div>
       <Details
         square={chosenKey === null ? undefined : byKey.get(chosenKey)}
-        prompt={prompt}
+        maxLevel={maxLevel}
       />
     </>
   );

@@ -1,0 +1,14 @@
+.attacks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.attacks > section {
+  padding-block: 0;
+}
+
+/* Room under the line between them. */
+.attacks > * + section {
+  padding-block-start: var(--space-4);
+}

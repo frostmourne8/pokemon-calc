@@ -73,7 +73,7 @@ it('skips blanks with the arrow keys, and still has a tab stop when the first sq
 it('counts each combination once and follows the cutoff', () => {
   render(<CoverageGrid members={[FIRE]} />);
   expect(screen.getByText('Covers 13 of 151 type combinations.')).toBeTruthy();
-  cutoffs.value = { upper: 1, lower: 0.5 };
+  cutoffs.value = { upper: 1.5, lower: 0.5 };
   cleanup();
   render(<CoverageGrid members={[FIRE]} />);
   expect(screen.getByText('Covers 44 of 151 type combinations.')).toBeTruthy();
@@ -110,7 +110,7 @@ it('lets go of the chosen square when it is chosen again', () => {
   expect(square?.getAttribute('aria-pressed')).toBe('true');
   if (square) fireEvent.click(square);
   expect(square?.getAttribute('aria-pressed')).toBe('false');
-  expect(screen.getByRole('status').textContent).toBe('Choose a square to see who covers it.');
+  expect(screen.getByRole('status').textContent).toBe('');
 });
 
 it('is one tab stop, moved with the arrow keys', () => {
@@ -147,8 +147,8 @@ it('counts every member on a highlighted square, not just the highlighted ones',
 
 it('tells common combinations from rare ones', () => {
   render(<CoverageGrid members={[FIRE, { ...WATER_GROUND, highlighted: true }]} />);
-  const total = /^(\d+) of 55 common \(outlined\), (\d+) of 96 rare\.$/.exec(
-    screen.getByText(/common \(outlined\)/).textContent,
+  const total = /^(\d+) of 55 common, (\d+) of 96 rare\.$/.exec(
+    screen.getByText(/ common, /).textContent,
   );
   expect(Number(total?.[1]) + Number(total?.[2])).toBe(29);
   expect(screen.getByText(/^Highlighted: 17 \(\d+ common\)\.$/)).toBeTruthy();
@@ -166,4 +166,12 @@ it('tells common combinations from rare ones', () => {
 it('has no key', () => {
   render(<CoverageGrid members={[FIRE, WATER_GROUND]} />);
   expect(screen.queryByRole('list')).toBeNull();
+});
+
+it('marks what a swap would gain and lose', () => {
+  render(<CoverageGrid members={[FIRE, WATER_GROUND]} swap={{ out: 0, into: { label: 'Bolt', pokemon: P('Ele') } }} />);
+  // Fire alone is good against Grass, and Electric against Flying.
+  expect(squares('Grass: covered by 1. Fire, but not after the swap')[0]?.textContent).toBe('−');
+  expect(squares('Flying: not covered, but would be by Bolt')[0]?.textContent).toBe('+');
+  expect(squares('Rock: covered by 2. Water/Ground')).toHaveLength(1);
 });

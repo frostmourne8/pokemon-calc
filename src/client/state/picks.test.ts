@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TypeName } from '../../shared/types';
 import type { Pick } from './picks';
+import { pickToPokemon } from './pick-attacks';
 import {
-  addTeamMember,
+  addToTeam,
   battleMember,
   EMPTY_PICK,
-  pickToPokemon,
   pokemonMember,
   removeTeamMember,
   replaceTeam,
@@ -13,7 +13,6 @@ import {
   team,
   toggleAttack,
   toggleType,
-  updateTeamMember,
 } from './picks';
 
 const typed = (...names: readonly TypeName[]): Pick => names.reduce(toggleType, EMPTY_PICK);
@@ -70,14 +69,13 @@ describe('pickToPokemon', () => {
 
 describe('team', () => {
   it('stops at six', () => {
-    for (let i = 0; i < 7; i += 1) addTeamMember();
+    for (let i = 0; i < 7; i += 1) addToTeam(EMPTY_PICK);
     expect(team.value).toHaveLength(6);
   });
 
   it('keeps the others in order when one is removed', () => {
-    (['Fir', 'Wat', 'Gra'] as const).forEach((name, index) => {
-      addTeamMember();
-      updateTeamMember(index, typed(name));
+    (['Fir', 'Wat', 'Gra'] as const).forEach((name) => {
+      addToTeam(typed(name));
     });
     removeTeamMember(1);
     expect(team.value.map((p) => p.type1)).toEqual(['Fir', 'Gra']);

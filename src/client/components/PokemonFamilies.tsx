@@ -20,7 +20,9 @@ export interface FamilyMember {
   /** What choosing it does, for screen readers. */
   readonly label: string;
   readonly note?: ComponentChildren;
-  /** Small marks in the corner of its box. */
+  /** A few characters in the left corner of its box. */
+  readonly corner?: string | undefined;
+  /** Small marks in the right corner. */
   readonly marks?: ComponentChildren;
   readonly look?: 'dimmed' | 'best';
   /** Whether it is the one in use, where that makes sense. */
@@ -39,12 +41,14 @@ export interface Family {
   readonly details?: ComponentChildren;
 }
 
-function MemberButton({ member }: { readonly member: FamilyMember }): JSX.Element {
-  const { id, name, types, label, note, marks, look, chosen, disabled } = member;
+/** One Pokémon to choose. */
+export function MemberButton({ member }: { readonly member: FamilyMember }): JSX.Element {
+  const { id, name, types, label, note, corner, marks, look, chosen, disabled } = member;
   const { onChoose, onPreview } = member;
   return (
     <button
       type="button"
+      data-member
       class={`${styles.member} ${types ? styles.named : ''} ${look ? styles[look] : ''}`}
       aria-label={label}
       aria-pressed={chosen}
@@ -62,6 +66,7 @@ function MemberButton({ member }: { readonly member: FamilyMember }): JSX.Elemen
     >
       {types && <NamePill name={name} types={types} header />}
       <span class={styles.box}>
+        {corner !== undefined && <span class={styles.corner}>{corner}</span>}
         {marks}
         <Sprite id={id} size={ART_SIZE} />
         {!types && <span class={styles.name}>{name}</span>}

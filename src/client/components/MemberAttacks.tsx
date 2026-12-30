@@ -2,7 +2,7 @@ import type { JSX } from 'preact';
 import type { AttackTrialState } from '../state/attack-trials';
 import { withTrial } from '../state/attack-trials';
 import type { TeamMember } from '../state/picks';
-import { sameAttacks } from '../state/picks';
+import { sameAttacks } from '../state/pick-attacks';
 import styles from './MemberAttacks.module.css';
 import { PokemonPicker } from './PokemonPicker';
 
@@ -23,7 +23,7 @@ export function MemberAttacks({ member, state }: MemberAttacksProps): JSX.Elemen
         showPlate={false}
         pick={withTrial(member, trials)}
         onChange={(next) => {
-          tryAttacks(member, sameAttacks(next, member) ? null : next.attacks);
+          tryAttacks(member, sameAttacks(next, member) ? null : next);
         }}
       />
       <div class={styles.actions}>

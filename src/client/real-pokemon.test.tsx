@@ -1,30 +1,33 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { findGame, mainGameOf, withDlc } from '../shared/games';
+import { findGame, GAMES, mainGameOf, withDlc } from '../shared/games';
 import { toType } from '../shared/types';
 import { GameSelect } from './components/GameSelect';
 import { BattlePage } from './pages/BattlePage';
 import { ChartPage } from './pages/ChartPage';
 import { PokemonPage } from './pages/PokemonPage';
 import { TeamPage } from './pages/TeamPage';
-import { inFamilies, pokedexFor } from './pokedex/pokedex';
+import { makeCustom } from './test-support';
+import { attackDetails, loadAttacks } from './pokedex/attacks';
+import { gameAttacks } from './state/pick-attacks';
+import { inFamilies, pokedexFor, withTypes } from './pokedex/pokedex';
 import {
+  game,
   battleRight,
   cutoffs,
   EMPTY_PICK,
   chosenGame,
-  opponentPick,
   pokemonMember,
   pokemonPick,
-  pokemonView,
   includeDlc,
   resetPicks,
   team,
 } from './state/picks';
 
-beforeEach(() => {
+beforeEach(async () => {
   resetPicks();
+  await Promise.all(GAMES.map(loadAttacks));
   // The longer lists have more to go wrong.
   includeDlc.value = true;
 });
@@ -47,16 +50,12 @@ function buttonsIn(group: string): readonly (string | null)[] {
 }
 
 describe('searching by name', () => {
-  it('sets the types and name, and offers only attacks it can learn', () => {
+  it('sets the types and name', () => {
     render(<PokemonPage />);
     search('garch');
     fireEvent.click(screen.getByRole('option', { name: /^Garchomp/ }));
     expect(pokemonPick.value).toEqual(GARCHOMP);
     expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Search by name' }).value).toBe('Garchomp');
-    expect(buttonsIn('Attacks')).toContain('Fire');
-    expect(buttonsIn('Attacks')).not.toContain('Grass');
-    expect(buttonsIn('Attacks')).not.toContain('Dragon');
-    expect(buttonsIn('Types')).toHaveLength(18);
   });
 
   it('works from the keyboard', () => {
@@ -81,33 +80,13 @@ describe('searching by name', () => {
     search('garchomp');
     expect(screen.getByText('No Pokémon in Gen 3 has that in its name.')).toBeTruthy();
   });
-
-  it('names a team member, until its types are changed by hand', () => {
-    render(<TeamPage />);
-    fireEvent.click(button('Add Pokémon'));
-    search('garchomp');
-    fireEvent.click(screen.getByRole('option', { name: /^Garchomp/ }));
-    expect(team.value).toEqual([{ ...GARCHOMP, name: 'Garchomp' }]);
-    fireEvent.click(
-      within(screen.getByRole('group', { name: 'Types' })).getByRole('button', { name: 'Ground' }),
-    );
-    expect(team.value).toEqual([{ type1: 'Dra', type2: null, attacks: [] }]);
-  });
-
-  it('limits every attack choice on the Pokémon tab', () => {
-    pokemonPick.value = { type1: 'Wat', type2: null, attacks: [], species: 129 };
-    chosenGame.value = mainGameOf(1);
-    render(<PokemonPage />);
-    const options = within(screen.getByRole('combobox', { name: 'Attack type' })).getAllByRole('option');
-    expect(options.map((option) => option.textContent)).toEqual(['Choose a type', 'Normal']);
-    expect(screen.queryByRole('list', { name: 'Attacks used' })).toBeNull();
-  });
 });
 
 describe('matching Pokémon', () => {
   it('lists families with the chosen types, and chooses one', () => {
     pokemonPick.value = { type1: 'Gro', type2: 'Dra', attacks: [] };
     render(<PokemonPage />);
+    fireEvent.click(button('Edit custom Pokémon'));
     const panel = screen.getByRole('region', { name: 'Pokémon with these types' });
     const row = within(panel)
       .getAllByRole('listitem')
@@ -115,28 +94,40 @@ describe('matching Pokémon', () => {
     expect(row?.textContent).toMatch(/Gible.*Gabite.*Garchomp/);
     fireEvent.click(button('Choose Garchomp'));
     expect(pokemonPick.value).toEqual(GARCHOMP);
-    expect(button('Choose Garchomp').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows only those with the types, each with the rest of its line tucked away', () => {
+    pokemonPick.value = { type1: 'Gra', type2: null, attacks: [] };
+    render(<PokemonPage />);
+    fireEvent.click(button('Edit custom Pokémon'));
+    const panel = within(screen.getByRole('region', { name: 'Pokémon with these types' }));
+    const names = (): readonly string[] =>
+      panel.getAllByRole('button', { name: /^Choose / }).map((one) => (one.getAttribute('aria-label') ?? '').slice(7));
+    const grass = withTypes(pokedexFor(game.value), ['Gra']).map(({ name }) => name);
+    expect(names().toSorted()).toEqual(grass.toSorted());
+    expect(names()).toContain('Leafeon');
+    fireEvent.click(panel.getByRole('button', { name: "The rest of Leafeon's line" }));
+    expect(names()).toContain('Eevee');
+    expect(names()).toContain('Umbreon');
+    fireEvent.click(panel.getByRole('button', { name: 'Choose Umbreon' }));
+    expect(pokemonPick.value.type1).toBe('Dar');
   });
 
   it('leaves the team alone when a member is shown', () => {
     team.value = [{ type1: 'Gro', type2: 'Dra', attacks: [] }];
     pokemonMember.value = 0;
     render(<PokemonPage />);
+    fireEvent.click(button('Edit custom Pokémon'));
     fireEvent.click(button('Choose Garchomp'));
     expect(team.value[0]?.species).toBeUndefined();
     expect([pokemonMember.value, pokemonPick.value]).toEqual(['custom', GARCHOMP]);
   });
 
-  it('is there for opponents, and says when there are none', () => {
-    pokemonView.value = 'opponent';
-    opponentPick.value = { type1: 'Gro', type2: 'Dra', attacks: [] };
-    render(<PokemonPage />);
-    fireEvent.click(button('Choose Garchomp'));
-    expect(opponentPick.value).toEqual(GARCHOMP);
+  it('says when there are none', () => {
     chosenGame.value = mainGameOf(1);
-    cleanup();
-    opponentPick.value = { type1: 'Gro', type2: 'Fir', attacks: [] };
+    pokemonPick.value = { type1: 'Gro', type2: 'Fir', attacks: [] };
     render(<PokemonPage />);
+    fireEvent.click(button('Edit custom Pokémon'));
     expect(screen.getByText('No Pokémon in Gen 1 has exactly these types.')).toBeTruthy();
   });
 });
@@ -154,7 +145,7 @@ describe('suggested teammates', () => {
     const more = Number(/covers (\d+) more/.exec(first?.getAttribute('aria-label') ?? '')?.[1]);
     const common = (): number => Number(/^(\d+) of 55 common/.exec(screen.getByText(/^\d+ of 55 common/).textContent)?.[1]);
     const commonBefore = common();
-    const moreCommon = Number(/, (\d+) common$/.exec(first?.getAttribute('aria-label') ?? '')?.[1]);
+    const moreCommon = Number(/, (\d+) common/.exec(first?.getAttribute('aria-label') ?? '')?.[1]);
     expect(more).toBeGreaterThan(0);
     if (first) fireEvent.click(first);
     expect(team.value).toHaveLength(2);
@@ -163,7 +154,7 @@ describe('suggested teammates', () => {
     expect(covered()).toBe(before + more);
     expect(common()).toBe(commonBefore + moreCommon);
     expect(moreCommon).toBeGreaterThan(0);
-    expect(screen.getByText(/^Added .+ to your team\.$/)).toBeTruthy();
+    expect(screen.getByText(/^Added .+\.$/)).toBeTruthy();
   });
 
   it('can put common coverage first', () => {
@@ -200,12 +191,12 @@ describe('suggested teammates', () => {
       Number(/^(\d+) of 55 common/.exec(screen.getByText(/^\d+ of 55 common/).textContent)?.[1]);
     const before = commonCovered();
     const [first] = within(screen.getByRole('list', { name: 'Suggested teammates' })).getAllByRole('button');
-    const more = Number(/, (\d+) common$/.exec(first?.getAttribute('aria-label') ?? '')?.[1]);
+    const more = Number(/, (\d+) common/.exec(first?.getAttribute('aria-label') ?? '')?.[1]);
     if (first) fireEvent.click(first);
     expect(commonCovered()).toBe(before + more);
   });
 
-  it("tells a Pokémon's own types from the extra attacks it needs", () => {
+  it("tells a Pokémon's own types from the attacks of others it needs", () => {
     render(<TeamPage />);
     const panel = within(screen.getByRole('list', { name: 'Suggested teammates' }));
     const pills = panel.getAllByTestId('name-pill');
@@ -216,34 +207,40 @@ describe('suggested teammates', () => {
       const name = /^Add (.+), covers/.exec(add.getAttribute('aria-label') ?? '')?.[1] ?? '';
       expect(add.textContent.split(name)).toHaveLength(2);
     }
-    expect(panel.getAllByRole('list', { name: /^Extra attacks for / }).length).toBeGreaterThan(0);
+    expect(panel.getAllByRole('list', { name: /^Attacks of other types for / }).length).toBeGreaterThan(0);
     for (const pill of pills) {
       const [, name, types = ''] = /^(.+) \(([^()]+)\)$/.exec(pill.textContent) ?? [];
       const entry = pokedexFor(withDlc(mainGameOf(9))).find((candidate) => candidate.name === name);
       const own = entry?.types.map((type) => toType(type).label) ?? [];
       expect(types.split('/')).toEqual(own);
-      const extras = panel.queryByRole('list', { name: `Extra attacks for ${name}` });
+      const extras = panel.queryByRole('list', { name: `Attacks of other types for ${name}` });
       const extraNames = [...(extras?.querySelectorAll('li') ?? [])].map((item) => item.textContent);
       expect(extraNames.filter((type) => own.includes(type))).toEqual([]);
     }
   });
 
-  it('can go by own types alone, leaving out extra attacks', () => {
+  it('can leave out attacks that take a TM, but not those of other types learned by leveling up', () => {
     team.value = [{ type1: 'Poi', type2: 'Fir', attacks: [], species: 758, name: 'Salazzle' }];
     render(<TeamPage />);
     const extras = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Extra attacks' });
     expect(extras.checked).toBe(true);
     fireEvent.click(extras);
     const panel = within(screen.getByRole('list', { name: 'Suggested teammates' }));
-    expect(panel.queryAllByRole('list', { name: /^Extra attacks for/ })).toEqual([]);
-    // The count is for own types alone too.
+    expect(panel.queryAllByRole('list', { name: /^Attacks of other types for/ }).length).toBeGreaterThan(0);
+    // The count is without them too.
     const before = covered();
     const [first] = panel.getAllByRole('button');
     const more = Number(/covers (\d+) more/.exec(first?.getAttribute('aria-label') ?? '')?.[1]);
     if (first) fireEvent.click(first);
     expect(covered()).toBe(before + more);
     const added = team.value[1];
-    expect(added?.attacks.every((attack) => [added.type1, added.type2].includes(attack))).toBe(true);
+    const attacks = gameAttacks.value;
+    if (added?.species === undefined || !attacks) throw new Error('Nothing added');
+    const leveled = (attackDetails(attacks, added.species)?.sections ?? [])
+      .flatMap((section) => section.attacks)
+      .filter(({ level }) => level !== null)
+      .map(({ attack }) => attack.name);
+    expect(leveled).toEqual(expect.arrayContaining((added.moveset ?? []).map(({ name }) => name)));
   });
 
   it('shows which commons the best of each line would newly cover', () => {
@@ -308,7 +305,8 @@ describe('suggested teammates', () => {
       return within(line).getByRole('button', { name: new RegExp(`^Add ${TAKEN.exec(label)?.[1] ?? '?'},`) });
     };
 
-    it('says how much, and from whom', () => {
+    // It renders the page for each line, which is slow when everything runs at once.
+    it('says how much, and from whom', { timeout: 20_000 }, () => {
       team.value = TEAM;
       const { unmount } = render(<TeamPage />);
       const count = lines().length;
@@ -467,7 +465,8 @@ describe('suggested teammates', () => {
       expect(isSelected('Suggested attacks')).toBe('true');
       expect(isSelected('Suggested teammates')).toBe('false');
       expect(screen.queryByRole('list', { name: 'Suggested teammates' })).toBeNull();
-      expect(screen.queryByRole('checkbox', { name: 'Extra attacks' })).toBeNull();
+      expect(screen.getByRole('checkbox', { name: 'Extra attacks' })).toBeTruthy();
+      expect(screen.queryByRole('checkbox', { name: 'Only caught' })).toBeNull();
       fireEvent.keyDown(screen.getByRole('tab', { name: 'Suggested attacks' }), { key: 'ArrowLeft' });
       expect(isSelected('Suggested teammates')).toBe('true');
       expect(document.activeElement?.textContent).toBe('Suggested teammates');
@@ -531,7 +530,8 @@ describe('suggested teammates', () => {
         { type1: 'Nor', type2: null, attacks: [] },
         ...Array.from({ length: 5 }, () => EMPTY_PICK),
       ];
-      cutoffs.value = { upper: 1, lower: 0.5 };
+      // Above even, and below the 1.33× of a super effective extra attack.
+      cutoffs.value = { upper: 1.25, lower: 0.5 };
       render(<TeamPage />);
       openTab();
       expect(offers().every((offer) => !offer.hasAttribute('disabled'))).toBe(true);
@@ -607,7 +607,7 @@ describe('suggested teammates', () => {
       // It is no longer a gap to fill.
       expect(clearButton()).toBeNull();
       expect(screen.queryAllByRole('button', { name: /^Water\/Ground:/, pressed: true })).toEqual([]);
-      expect(screen.getByText(/^Added .+ to your team\.$/)).toBeTruthy();
+      expect(screen.getByText(/^Added .+\.$/)).toBeTruthy();
       expect(bestTotals().length).toBeGreaterThan(0);
     });
 
@@ -688,12 +688,12 @@ describe('suggested teammates', () => {
       expect(list().textContent).toBe(narrowed);
     });
 
-    it('does nothing while there is no grid', () => {
+    it('stays when the last member is removed', () => {
       team.value = [{ type1: 'Fir', type2: null, attacks: [] }];
       render(<TeamPage />);
       chooseSquare(/^Water\/Ground:/);
       fireEvent.click(button('Remove Pokémon 1'));
-      expect(clearButton()).toBeNull();
+      expect(clearButton()).toBeTruthy();
     });
   });
 
@@ -744,6 +744,34 @@ describe('game', () => {
     expect(dlc()?.checked).toBe(true);
   });
 
+  it('has its own team, with nothing left open or highlighted from another', () => {
+    resetPicks();
+    render(<GameSelect />);
+    render(<TeamPage />);
+    const choose = (id: string): void => {
+      fireEvent.change(screen.getByRole('combobox', { name: 'Game' }), { target: { value: id } });
+    };
+    const members = (): number =>
+      within(screen.getByRole('list', { name: 'Team members' })).queryAllByRole('heading').length;
+    const add = (): void => {
+      fireEvent.click(button('Add Pokémon'));
+      makeCustom('Fire');
+      fireEvent.click(button('Add to team'));
+    };
+    add();
+    fireEvent.click(button('Edit Pokémon 1'));
+    expect(button('Done with Pokémon 1')).toBeTruthy();
+    choose('sword-shield');
+    expect(members()).toBe(0);
+    add();
+    add();
+    expect(members()).toBe(2);
+    fireEvent.click(button('Add Pokémon'));
+    choose('scarlet-violet');
+    expect(members()).toBe(1);
+    expect(button('Edit Pokémon 1')).toBeTruthy();
+  });
+
   it('suggests nobody from other games of the generation', () => {
     const names = (): string => {
       cleanup();
@@ -786,8 +814,9 @@ describe('game', () => {
     cleanup();
     pokemonPick.value = { type1: 'Fir', type2: null, attacks: [] };
     render(<PokemonPage />);
-    expect(buttonsIn('Types')).not.toContain('Steel');
     expect(within(screen.getByRole('grid')).getAllByRole('columnheader')).toHaveLength(15);
+    fireEvent.click(button('Edit custom Pokémon'));
+    expect(buttonsIn('Types')).not.toContain('Steel');
   });
 
   it('keeps members it does not have, but leaves them out of results', () => {

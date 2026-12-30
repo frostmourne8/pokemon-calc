@@ -3,7 +3,6 @@ import {
   formatPercent,
   formatPokemon,
   formatRatioPercent,
-  formatRatioTimes,
   formatTimes,
 } from './format';
 import { parsePokemon } from './pokemon';
@@ -15,9 +14,7 @@ it('formats percentages for the CLI', () => {
 it('names the special ratios', () => {
   const special = ['Even', 'Immune', 'Invincible', 'Impossible'];
   expect([1, 0, Infinity, null].map(formatRatioPercent)).toEqual(special);
-  expect([1, 0, Infinity, null].map(formatRatioTimes)).toEqual(special);
   expect(formatRatioPercent(4)).toBe('+300%');
-  expect(formatRatioTimes(4)).toBe('4×');
 });
 
 it('formats multipliers with at most three decimals', () => {

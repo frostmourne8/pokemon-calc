@@ -1,10 +1,10 @@
 import type { JSX } from 'preact';
 import { LocationProvider, Route, Router, useLocation } from 'preact-iso';
 import { useEffect } from 'preact/hooks';
-import { CutoffControls } from './components/CutoffControls';
-import { GameSelect } from './components/GameSelect';
+import { Settings } from './components/Settings';
 import { TabNav } from './components/TabNav';
 import { BattlePage } from './pages/BattlePage';
+import { CaughtPage } from './pages/CaughtPage';
 import { ChartPage } from './pages/ChartPage';
 import { PokemonPage } from './pages/PokemonPage';
 import { TeamPage } from './pages/TeamPage';
@@ -24,10 +24,7 @@ export function App(): JSX.Element {
       <header class={styles.header}>
         <div class={styles.bar}>
           <TabNav />
-          <div class={styles.settings}>
-            <GameSelect />
-            <CutoffControls />
-          </div>
+          <Settings />
         </div>
       </header>
       <main class={styles.main}>
@@ -35,6 +32,7 @@ export function App(): JSX.Element {
           <Route path="/" component={PokemonPage} />
           <Route path="/battle" component={BattlePage} />
           <Route path="/team" component={TeamPage} />
+          <Route path="/caught" component={CaughtPage} />
           <Route path="/chart" component={ChartPage} />
           <Route default component={RedirectHome} />
         </Router>

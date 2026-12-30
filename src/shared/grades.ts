@@ -14,8 +14,8 @@ export interface PairingGrade {
 }
 
 /**
- * Good and bad follow the cutoffs. "Very" is one doubling beyond the cutoff, because ratios mostly
- * come in doublings, and never less than a 2x advantage or disadvantage.
+ * Good and bad follow the cutoffs. "Very" is more than one doubling beyond the cutoff, because ratios mostly
+ * come in doublings, and more than a 2x advantage or disadvantage. That leaves out plain type advantages.
  */
 const DOUBLING = 2;
 
@@ -38,18 +38,6 @@ export function pairingGrades(
 ): readonly PairingGrade[] {
   return pairings.map((pairing) => {
     const ratio = matchupAgainst(pokemon, pairing);
-    return { pairing, ratio, grade: gradeOf(ratio, cutoffs) };
-  });
-}
-
-/** How each type combination would do against the opponent; all of its chart's unless given. */
-export function pairingGradesAgainst(
-  opponent: Pokemon,
-  cutoffs: Cutoffs,
-  pairings: readonly Pokemon[] = pairingsIn(chartOf(opponent.type1)),
-): readonly PairingGrade[] {
-  return pairings.map((pairing) => {
-    const ratio = matchupAgainst(pairing, opponent);
     return { pairing, ratio, grade: gradeOf(ratio, cutoffs) };
   });
 }

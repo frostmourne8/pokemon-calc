@@ -1,0 +1,36 @@
+.stats {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.stat {
+  display: grid;
+  grid-template-columns: 4.5rem 2.25rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.stat dt {
+  color: var(--muted);
+}
+
+.stat dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  height: 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--surface-2);
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}

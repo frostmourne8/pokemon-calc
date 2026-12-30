@@ -1,15 +1,87 @@
-.views {
-  margin-block: var(--space-4) var(--space-5);
+/* What to look at on top, then who it is beside what it does. The page scrolls as one. */
+.page,
+.body,
+.side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
 }
 
-.own {
+.panel {
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.panel > section:last-child {
+  padding-bottom: 0;
+}
+
+.results {
+  container-type: inline-size;
+}
+
+.coverage,
+.attacks {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
   align-content: start;
 }
 
-@media (min-width: 88rem) and (min-height: 40rem) {
-  .views {
-    margin-block: 0;
+.coverage {
+  align-items: start;
+}
+
+.coverage > section,
+.attacks > section {
+  padding-block: 0;
+}
+
+.attacks > section:not(:first-child) {
+  padding-top: var(--space-4);
+}
+
+/* On narrow screens, what a custom Pokémon would be comes after the choices for it. */
+@media (max-width: 55.99rem) {
+  .info:has(+ .side section[aria-label='Custom Pokémon']) {
+    order: 1;
+  }
+}
+
+@media (min-width: 56rem) {
+  .panel {
+    padding: var(--space-5);
+  }
+
+  .body {
+    grid-template-columns: 21rem minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 88rem) {
+  .body {
+    grid-template-columns: 24rem minmax(0, 1fr);
+  }
+}
+
+/* While the grid is above the rest, the members come right after it, so that both are in view. */
+@container (max-width: 51.99rem) {
+  .replace {
+    order: -1;
+  }
+}
+
+.replace > section {
+  padding-block: 0;
+}
+
+/* The grid gets the width it needs, and the attacks the rest. */
+@container (min-width: 52rem) {
+  .coverage {
+    grid-template-columns: 34.5rem minmax(0, 1fr);
+    gap: var(--space-5);
   }
 }

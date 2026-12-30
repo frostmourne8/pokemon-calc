@@ -1,0 +1,5 @@
+/* The place in the list decides how wide a box is. */
+.cards button[data-member] {
+  min-width: 0;
+  margin-inline: 0;
+}

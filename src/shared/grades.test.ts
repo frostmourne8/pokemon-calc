@@ -1,20 +1,18 @@
 import { expect, it } from 'vitest';
 import type { Grade } from './grades';
-import { gradeOf, pairingGrades, pairingGradesAgainst } from './grades';
+import { gradeOf, pairingGrades } from './grades';
 import type { Cutoffs } from './matchups';
 import { DEFAULT_CUTOFFS, matchups } from './matchups';
-import type { Pokemon } from './pokemon';
-import { buildOpponent, parsePokemon as P, pokemonTypes } from './pokemon';
+import { parsePokemon as P, pokemonTypes } from './pokemon';
 import { pairingCoverage } from './team';
 import { names } from './test-support';
-import { toType } from './types';
 
 it.each([
   [Infinity, 'very-good'],
   [8, 'very-good'],
   [6, 'good'],
   [4, 'good'],
-  [3, 'neutral'],
+  [3, 'good'],
   [2, 'neutral'],
   [1, 'neutral'],
   [null, 'neutral'],
@@ -30,16 +28,19 @@ it.each([
 it.each([
   // The breakpoints move with the cutoffs, to one doubling beyond each.
   [4, { upper: 1.5, lower: 0.5 }, 'very-good'],
+  [1.5, { upper: 1.5, lower: 0.5 }, 'good'],
   [2, { upper: 1.5, lower: 0.5 }, 'good'],
   [0.25, { upper: 3, lower: 1 }, 'very-bad'],
   [0.5, { upper: 3, lower: 1 }, 'bad'],
+  [1, { upper: 3, lower: 1 }, 'neutral'],
   // However lenient a cutoff is, "very" still takes a real advantage.
   [1, { upper: 0, lower: 0 }, 'good'],
   [1, { upper: 10, lower: 4 }, 'bad'],
   // Good wins when the cutoffs overlap, as in the lists.
-  [2, { upper: 1, lower: 4 }, 'good'],
-  // Nothing is below a cutoff of 0.
+  [1.5, { upper: 1, lower: 4 }, 'good'],
+  // Nothing is below a cutoff of 0, and what you can't damage is never good.
   [0, { upper: 3, lower: 0 }, 'neutral'],
+  [0, { upper: 0, lower: 0 }, 'neutral'],
 ] as const)('grades %s with cutoffs %o as %s', (ratio, cutoffs, grade) => {
   expect(gradeOf(ratio, cutoffs)).toBe(grade);
 });
@@ -80,20 +81,4 @@ it('agrees with the good and bad lists and with team coverage at every cutoff tr
       );
     }
   }
-});
-
-it('grades each type combination you could use against an opponent', () => {
-  const against = (opponent: Pokemon, yours: string): Grade | undefined =>
-    pairingGradesAgainst(opponent, DEFAULT_CUTOFFS).find(
-      ({ pairing }) => names(pokemonTypes(pairing)).join('/') === yours,
-    )?.grade;
-  const grass = P('Gra');
-  expect(against(grass, 'Fir/Bug')).toBe('very-good'); // 3 / 0.375
-  expect(against(grass, 'Fir')).toBe('good'); // 3 / 0.75
-  expect(against(grass, 'Nor')).toBe('neutral'); // 1.5 / 1.5
-  expect(against(grass, 'Wat')).toBe('bad'); // 0.75 / 3
-  expect(against(grass, 'Wat/Gro')).toBe('very-bad'); // 0.75 / 6
-  // A Rock attack makes Fire a worse choice: 3 / 2.
-  const withRock = buildOpponent(toType('Gra'), undefined, [toType('Roc')]);
-  expect(against(withRock, 'Fir')).toBe('neutral');
 });

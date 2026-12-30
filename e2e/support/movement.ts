@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 
 /** Lists of results, which change with what is being worked out. */
 const RESULT_LISTS =
-  'section:has([aria-label="Pokémon with these types"]), section[aria-label="Suggestions"], [aria-label="Uncovered commons"]';
+  'section:has([aria-label="Pokémon with these types"]), section[aria-label="Suggestions"], [aria-label="Uncovered commons"], [aria-label="Good against"], [aria-label="Bad against"], [data-testid="mini-grid"]';
 
 /** What people aim at or read by position. Grid squares are covered by the box around the grid. */
 const WATCHED = 'button:not([data-square]), a, input[type="text"], h1, [data-testid="type-callout"], div:has(> table)';
@@ -46,7 +46,8 @@ export async function expectNothingMoves(
       // The text can move inside a button that stays put.
       const range = document.createRange();
       range.selectNodeContents(element);
-      const text = element.matches('button') ? range.getBoundingClientRect() : box;
+      const inside = range.getBoundingClientRect();
+      const text = element.matches('button') && inside.width > 0 ? inside : box;
       const offset = scrolled(element);
       places.set(element, {
         x: box.x + offset.x,

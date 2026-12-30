@@ -1,0 +1,89 @@
+.settings {
+  position: relative;
+  /* Over everything on the page. */
+  z-index: 10;
+  flex: none;
+  align-self: center;
+  padding-inline: var(--space-1) var(--space-2);
+}
+
+/* The tab names need all the room there is. */
+@media (max-width: 26rem) {
+  .settings {
+    padding-inline: 0;
+  }
+}
+
+.opener {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.opener:hover,
+.opener[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.gear {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3.5;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: var(--space-2);
+  display: grid;
+  gap: var(--space-4);
+  width: min(24rem, calc(100vw - 2.5rem));
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 30%);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.level {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+}
+
+/* Room for "100" beside the browser's own arrows. */
+.level input {
+  width: 4.5rem;
+}
+
+.data {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.buttons {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: var(--space-3);
+}

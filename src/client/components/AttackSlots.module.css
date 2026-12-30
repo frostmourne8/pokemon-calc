@@ -1,0 +1,46 @@
+.slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: var(--space-2);
+}
+
+.slot {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: calc(var(--tap) + 2px);
+  padding-inline: var(--space-2) 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+.empty {
+  border-style: dashed;
+}
+
+.empty,
+.own {
+  color: var(--muted);
+}
+
+.move {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1;
+  line-height: 1.2;
+}
+
+.power {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.remove {
+  flex: none;
+  width: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1.25rem;
+}

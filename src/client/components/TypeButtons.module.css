@@ -1,0 +1,57 @@
+.choice {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.legend {
+  font-weight: 800;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  gap: var(--space-2);
+}
+
+.type {
+  position: relative;
+  padding: var(--space-1);
+  border-color: var(--line);
+  border-bottom-width: 5px;
+  font-size: 0.9375rem;
+  transition: background-color var(--motion-fast);
+}
+
+.type[aria-pressed='true'] {
+  /* The padding makes up for the thinner border, so the name stays put. */
+  padding-bottom: calc(var(--space-1) + 4px);
+  border-color: var(--text);
+  border-bottom-width: 1px;
+  box-shadow: inset 0 0 0 1px var(--text);
+  font-weight: 800;
+}
+
+/* How many good matchups it would add, and bad ones it would fix. Over the edge, so that they move nothing. */
+.type[data-good]::after,
+.type[data-fixed]::before {
+  position: absolute;
+  top: -0.5rem;
+  padding: 0 0.3125rem;
+  border-radius: 0.625rem;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.25rem;
+}
+
+.type[data-good]::after {
+  right: -0.25rem;
+  background: var(--good);
+  content: attr(data-good);
+}
+
+.type[data-fixed]::before {
+  left: -0.25rem;
+  background: var(--bad);
+  content: attr(data-fixed);
+}

@@ -18,6 +18,8 @@ export interface DexEntry {
   /** PokéAPI's number, which its picture is named after. */
   readonly id: number;
   readonly name: string;
+  /** What its Pokédex entry calls it, such as "Mouse Pokémon". */
+  readonly kind: string;
   /** Shared by everything in the same evolution family. */
   readonly family: number;
   /** How many evolutions it is from the start of its family. */
@@ -27,6 +29,12 @@ export interface DexEntry {
   readonly learnable: readonly TypeName[];
   /** Empty when nothing is known to make it hard. */
   readonly hardToGet: readonly HardToGet[];
+  /** The lowest that you can have it at, by finding, evolving or breeding it; null when that isn't known. */
+  readonly level: number | null;
+  /** The same without evolutions that take more than reaching a level, such as an item or friendship. */
+  readonly plainLevel: number | null;
+  /** Whether it takes more than a level to evolve into it, except from a baby Pokémon. */
+  readonly takesMore: boolean;
 }
 
 type HardRow = readonly [
@@ -47,6 +55,8 @@ type Wait = 0 | 1 | 3 | 5 | 7;
 type Row = readonly [
   id: number,
   name: string,
+  /** Without the "Pokémon" that ends them all. */
+  kind: string,
   family: number,
   stage: number,
   types: string,
@@ -56,6 +66,12 @@ type Row = readonly [
   attacks: readonly number[],
   /** A bit for each of `GAMES` that has it only with DLC. */
   dlcOnly: number,
+  /** For each of `GAMES`, the lowest level, or two where DLC changes it: without, then with; 0 if unknown. */
+  levels: readonly (number | readonly [without: number, withDlc: number])[],
+  /** The same without evolutions that take more than a level, by place in `GAMES`, where that differs. */
+  plainLevels: readonly (readonly [game: number, without: number, withDlc: number])[],
+  /** A bit for each of `GAMES` where it takes more than a level to evolve into it, except from a baby. */
+  takesMore: number,
   hard?: HardRow,
 ];
 
@@ -89,23 +105,34 @@ function reasons(hard: HardRow | undefined, game: Game, index: number): readonly
   ];
 }
 
+function toLevel(known: Row[9][number], game: Game): number | null {
+  const level = typeof known === 'number' ? known : known[game.includesDlc ? 1 : 0];
+  return level === 0 ? null : level;
+}
+
 function toEntry(row: Row, game: Game): readonly DexEntry[] {
-  const [id, name, family, stage, currentTypes, past, attacks, dlcOnly, hard] = row;
+  const [id, name, kind, family, stage, currentTypes, past, attacks, dlcOnly, levels, plainLevels, takesMore, hard] = row;
   const index = GAMES.findIndex(({ id: gameId }) => gameId === game.id);
   const mask = attacks[index] ?? ABSENT;
   if (mask === ABSENT) return [];
   if (!game.includesDlc && (dlcOnly & (1 << index)) !== 0) return [];
   const [, types] = past.find(([last]) => game.generation <= last) ?? [null, currentTypes];
+  const level = toLevel(levels[index] ?? 0, game);
+  const plain = plainLevels.find(([place]) => place === index);
   const learnable = AllTypes.filter((_, bit) => (mask & (1 << bit)) !== 0).map((type) => type.name);
   return [
     {
       id,
       name,
+      kind: `${kind} Pokémon`,
       family,
       stage,
       types: types.split('/').filter(isTypeName),
       learnable,
       hardToGet: reasons(hard, game, index),
+      level,
+      plainLevel: plain ? toLevel([plain[1], plain[2]], game) : level,
+      takesMore: (takesMore & (1 << index)) !== 0,
     },
   ];
 }
@@ -125,59 +152,74 @@ function combinationKey(types: readonly TypeName[]): string {
   return [...types].sort().join('/');
 }
 
-const loadedPairings = new Map<Game, readonly Pokemon[]>();
-
-/** The single types and pairs that at least one Pokémon in the game has. */
-export function pairingsFor(game: Game): readonly Pokemon[] {
-  const known = loadedPairings.get(game);
-  if (known) return known;
-  const existing = new Set(pokedexFor(game).map(({ types }) => combinationKey(types)));
-  const pairings = pairingsIn(chartFor(game.generation)).filter((pairing) =>
-    existing.has(combinationKey(pokemonTypes(pairing).map(({ name }) => name))),
-  );
-  loadedPairings.set(game, pairings);
-  return pairings;
+/** Works something out once for each game and highest level; null for no such level. */
+function remembered<T>(
+  workOut: (game: Game, maxLevel: number | null) => T,
+): (game: Game, maxLevel?: number | null) => T {
+  const known = new Map<Game, Map<number | null, T>>();
+  return (game, maxLevel = null) => {
+    const byLevel = known.get(game) ?? new Map<number | null, T>();
+    known.set(game, byLevel);
+    const before = byLevel.get(maxLevel);
+    if (before !== undefined) return before;
+    const result = workOut(game, maxLevel);
+    byLevel.set(maxLevel, result);
+    return result;
+  };
 }
 
-const loadedLines = new Map<Game, ReadonlyMap<string, number>>();
+/**
+ * Those met by a level: caught, or evolved by level alone. What an item could evolve sooner is only met
+ * where it is caught, if it is.
+ */
+function metBy(game: Game, maxLevel: number | null): readonly DexEntry[] {
+  if (maxLevel === null) return pokedexFor(game);
+  return pokedexFor(game).filter(({ level, plainLevel }) => {
+    const met = plainLevel ?? level;
+    return met !== null && met <= maxLevel;
+  });
+}
+
+/** For each type combination met by the level, how many evolution families have it. */
+const linesByTypes = remembered((game, maxLevel): ReadonlyMap<string, number> => {
+  const byTypes = Map.groupBy(metBy(game, maxLevel), (entry) => combinationKey(entry.types));
+  return new Map(
+    [...byTypes].map(([key, entries]) => [key, new Set(entries.map(({ family }) => family)).size]),
+  );
+});
 
 /** How many evolution families have a Pokémon with exactly these types, in any order. */
-export function linesWith(types: readonly TypeName[], game: Game): number {
-  let lines = loadedLines.get(game);
-  if (!lines) {
-    const byTypes = Map.groupBy(pokedexFor(game), (entry) => combinationKey(entry.types));
-    lines = new Map(
-      [...byTypes].map(([key, entries]) => [key, new Set(entries.map(({ family }) => family)).size]),
-    );
-    loadedLines.set(game, lines);
-  }
-  return lines.get(combinationKey(types)) ?? 0;
+export function linesWith(types: readonly TypeName[], game: Game, maxLevel?: number | null): number {
+  return linesByTypes(game, maxLevel).get(combinationKey(types)) ?? 0;
 }
+
+function linesOf(pairing: Pokemon, game: Game, maxLevel: number | null): number {
+  return linesWith(pokemonTypes(pairing).map(({ name }) => name), game, maxLevel);
+}
+
+/** The single types and pairs that at least one Pokémon in the game has. */
+export const pairingsFor = remembered((game, maxLevel): readonly Pokemon[] =>
+  pairingsIn(chartFor(game.generation)).filter((pairing) => linesOf(pairing, game, maxLevel) > 0),
+);
 
 /** A combination is common with at least this many evolution lines. */
 const COMMON_LINES = 3;
 
-const loadedCommon = new Map<Game, ReadonlySet<Pokemon>>();
-
 /** Those of `pairingsFor` that you can expect to meet, because many Pokémon have them. */
-export function commonPairings(game: Game): ReadonlySet<Pokemon> {
-  const known = loadedCommon.get(game);
-  if (known) return known;
-  const common = new Set(
-    pairingsFor(game).filter(
-      (pairing) =>
-        linesWith(pokemonTypes(pairing).map(({ name }) => name), game) >= COMMON_LINES,
+export const commonPairings = remembered(
+  (game, maxLevel): ReadonlySet<Pokemon> =>
+    new Set(
+      pairingsFor(game, maxLevel).filter((pairing) => linesOf(pairing, game, maxLevel) >= COMMON_LINES),
     ),
-  );
-  loadedCommon.set(game, common);
-  return common;
-}
+);
 
 /** Sorts the combinations with the most evolution lines first. */
-export function byLines(pairings: readonly Pokemon[], game: Game): readonly Pokemon[] {
-  const lines = (pairing: Pokemon): number =>
-    linesWith(pokemonTypes(pairing).map(({ name }) => name), game);
-  return pairings.toSorted((a, b) => lines(b) - lines(a));
+export function byLines(
+  pairings: readonly Pokemon[],
+  game: Game,
+  maxLevel: number | null,
+): readonly Pokemon[] {
+  return pairings.toSorted((a, b) => linesOf(b, game, maxLevel) - linesOf(a, game, maxLevel));
 }
 
 export function findPokemon(id: number, game: Game): DexEntry | undefined {
@@ -199,6 +241,12 @@ function plain(text: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
+/** Pokémon whose name contains the text, in the order given; all of them for no text. */
+export function filterByName(entries: readonly DexEntry[], text: string): readonly DexEntry[] {
+  const wanted = plain(text);
+  return entries.filter(({ name }) => plain(name).includes(wanted));
+}
+
 /** Pokémon whose name contains the text; names that start with it come first. */
 export function searchPokemon(
   entries: readonly DexEntry[],
@@ -207,7 +255,7 @@ export function searchPokemon(
 ): readonly DexEntry[] {
   const wanted = plain(text);
   if (wanted === '') return [];
-  const matches = entries.filter(({ name }) => plain(name).includes(wanted));
+  const matches = filterByName(entries, text);
   const starts = matches.filter(({ name }) => plain(name).startsWith(wanted));
   return [...starts, ...matches.filter((entry) => !starts.includes(entry))].slice(0, limit);
 }

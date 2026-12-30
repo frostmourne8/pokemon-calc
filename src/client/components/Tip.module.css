@@ -1,0 +1,28 @@
+.tip {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 1rem));
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 30%);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  /* What it lies over can still be pointed at and pressed. */
+  pointer-events: none;
+  /* Waits a little, so that nothing flashes by when the pointer only passes. */
+  animation: appear var(--motion-fast) 250ms backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

@@ -13,15 +13,16 @@ async function settleAnimations(page: Page): Promise<void> {
 /**
  * Saves full-page screenshots to `e2e/screenshots/<project>/<name>.png` (light theme) and
  * `<name>.dark.png` (dark theme), git-ignored, so people and agents can look at what each screen
- * renders at every size in both themes. The page is left in the light scheme Playwright starts in.
+ * renders at every size in both themes. With `fullPage` off, they
+ * show only what is in view. The page is left in the light scheme Playwright starts in.
  */
-export async function captureScreen(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+export async function captureScreen(page: Page, testInfo: TestInfo, name: string, fullPage = true): Promise<void> {
   const base = `e2e/screenshots/${testInfo.project.name}/${name}`;
   await settleAnimations(page);
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.screenshot({ path: `${base}.png`, fullPage: true });
+  await page.screenshot({ path: `${base}.png`, fullPage });
   await page.emulateMedia({ colorScheme: 'dark' });
   await settleAnimations(page);
-  await page.screenshot({ path: `${base}.dark.png`, fullPage: true });
+  await page.screenshot({ path: `${base}.dark.png`, fullPage });
   await page.emulateMedia({ colorScheme: 'light' });
 }

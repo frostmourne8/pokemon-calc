@@ -20,7 +20,7 @@ function toCutoffs(options: Partial<Cutoffs>): Cutoffs {
 
 function withCutoffOptions(command: Command): Command {
   return command
-    .option('-u, --upper <value>', 'Offsets above this are deemed good', parseCutoff)
+    .option('-u, --upper <value>', 'Offsets of this or more are deemed good', parseCutoff)
     .option('-l, --lower <value>', 'Offsets below this are deemed bad', parseCutoff);
 }
 

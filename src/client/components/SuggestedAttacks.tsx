@@ -1,16 +1,15 @@
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { pokemonTypes } from '../../shared/pokemon';
-import type { AttackUpgrade } from '../../shared/suggestions';
 import type { AttackLine, SuggestOptions } from '../pokedex/teammates';
 import { suggestAttacks } from '../pokedex/teammates';
-import { givenName, team, updateTeamMember } from '../state/picks';
-import { alreadyCovered, kindOf, pairingName, typeNames } from '../suggestion-text';
+import { givenName, suggestExtras, team, updateTeamMember } from '../state/picks';
+import { kindOf, noGaps, pairingName } from '../suggestion-text';
+import { AttackOffer } from './AttackOffer';
 import { NamePill } from './NamePill';
 import { Sprite } from './Sprite';
-import { SuggestionCounts } from './SuggestionCounts';
+import { ListHeading } from './ListHeading';
 import styles from './Suggestions.module.css';
-import { TypeChip } from './TypeChip';
 
 const ART_SIZE = 44;
 
@@ -29,69 +28,52 @@ interface SuggestedAttacksProps {
 /** Attacks for those on the team that would make it cover more. */
 export function SuggestedAttacks({ options, teamKey }: SuggestedAttacksProps): JSX.Element {
   const [status, setStatus] = useState<string | null>(null);
-  const { members, cutoffs, game, goal, required } = options;
+  const { members, cutoffs, game, goal, maxLevel, required } = options;
   const { gapCount, canCover, lines } = useMemo(
     () => suggestAttacks(options),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- teamKey stands for members
-    [teamKey, cutoffs, game, goal, required],
+    [teamKey, cutoffs, game, goal, maxLevel, required],
   );
   const kind = kindOf(goal);
   if (members.length === 0) return <p>Add a Pokémon to your team to see attacks for it.</p>;
 
   /** Why there is nothing to suggest. */
   function emptyText(): string {
-    if (gapCount === 0) return alreadyCovered(goal);
-    if (!required) return `No attack for your team adds any ${kind}coverage at this cutoff.`;
+    if (gapCount === 0) return noGaps(options);
+    const limit = suggestExtras.value ? 'at this cutoff' : 'without extra attacks';
+    if (!required) return `No attack for your team adds any ${kind}coverage ${limit}.`;
     return canCover
       ? `No attack that covers ${pairingName(required)} adds any ${kind}coverage.`
-      : `No attack for your team covers ${pairingName(required)} at this cutoff.`;
+      : `No attack for your team covers ${pairingName(required)} ${limit}.`;
   }
 
-  function renderOffer(offer: AttackUpgrade, index: number): JSX.Element {
-    const { attacks, added, dropped, filled, common } = offer;
+  function renderLine({ index, offers }: AttackLine): JSX.Element | null {
     const name = nameInTeam(index);
-    const addedNames = typeNames(added, ' and ');
-    const instead = dropped.length > 0 ? `instead of ${typeNames(dropped, ' and ')}` : null;
-    return (
-      <li key={addedNames}>
-        <button
-          type="button"
-          class={styles.offer}
-          aria-label={`Add ${addedNames} to ${name}${instead === null ? '' : ` ${instead}`}, covers ${filled} more, ${common} common`}
-          onClick={() => {
-            const member = team.value[index];
-            if (!member) return;
-            updateTeamMember(index, { ...member, attacks: attacks.map((attack) => attack.name) });
-            setStatus(`Added ${addedNames} to ${name}.`);
-          }}
-        >
-          <span class={styles.offerTypes}>
-            {added.map((type) => (
-              <TypeChip key={type.name} type={type} outlined />
-            ))}
-          </span>
-          <span class={styles.offerCounts}>
-            <SuggestionCounts fill={offer} goal={goal} />
-          </span>
-          {added.length > 1 && <small>Best together</small>}
-          {instead !== null && <small>{instead}</small>}
-        </button>
-      </li>
-    );
-  }
-
-  function renderLine({ index, offers }: AttackLine): JSX.Element {
-    const name = nameInTeam(index);
-    const species = team.value[index]?.species;
-    const pokemon = members.find((member) => member.index === index)?.pokemon;
+    const member = team.value[index];
+    const pokemon = members.find((scored) => scored.index === index)?.pokemon;
+    if (!member || !pokemon) return null;
+    const { species } = member;
+    const types = pokemonTypes(pokemon);
     return (
       <li key={index} class={styles.attackLine}>
         <div class={styles.part}>
           {species !== undefined && <Sprite id={species} size={ART_SIZE} />}
-          <NamePill name={name} types={pokemon ? pokemonTypes(pokemon) : []} />
+          <NamePill name={name} types={types} />
         </div>
         <ul class={styles.offers} aria-label={`Attacks for ${name}`}>
-          {offers.map((offer) => renderOffer(offer, index))}
+          {offers.map((offer) => (
+            <AttackOffer
+              key={offer.added.map((type) => type.name).join()}
+              offer={offer}
+              member={member}
+              name={name}
+              ownTypes={types}
+              onChoose={(next, added) => {
+                updateTeamMember(index, next);
+                setStatus(`Added ${added} to ${name}.`);
+              }}
+            />
+          ))}
         </ul>
       </li>
     );
@@ -99,10 +81,7 @@ export function SuggestedAttacks({ options, teamKey }: SuggestedAttacksProps): J
 
   return (
     <>
-      <p>{`Each number is how many more ${kind}type combinations your team would cover. Attacks you chose stay. Choose one to add it.`}</p>
-      <p role="status" class={styles.status}>
-        {status}
-      </p>
+      <ListHeading required={required} status={status} />
       {lines.length === 0 ? (
         <p>{emptyText()}</p>
       ) : (

@@ -202,7 +202,7 @@ export function gapFinder(
 export interface AttackUpgrade extends GapFill {
   /** Those it doesn't use yet. */
   readonly added: readonly Type[];
-  /** Own types that it uses now, but would have no slot for. */
+  /** Those that it uses now, but would have no slot for. */
   readonly dropped: readonly Type[];
 }
 
@@ -232,11 +232,17 @@ export function moreAttacks(
     .map(({ pairing }) => pairing);
   const now = open.filter((pairing) => isGoodMatchup(member, pairing, cutoffs));
   const best = gapFinder(open, cutoffs, priorities)(pokemonTypes(member), choices, extras);
-  const { attacks } = buildPokemon(member.type1, member.type2, best.attacks, member.learnable);
+  const needed = buildPokemon(member.type1, member.type2, best.attacks, member.learnable).attacks;
+  // What it has goes only for want of room.
+  const attacks = [...new Set([...needed, ...member.attacks])].slice(0, MAX_ATTACKS);
+  const then = open.filter((pairing) => isGoodMatchup({ ...member, attacks }, pairing, cutoffs));
+  const countCommon = (pairings: readonly Pokemon[]): number =>
+    pairings.filter((pairing) => priorities.common?.has(pairing)).length;
   return {
     ...best,
-    filled: best.filled - now.length,
-    common: best.common - now.filter((pairing) => priorities.common?.has(pairing)).length,
+    attacks,
+    filled: then.length - now.length,
+    common: countCommon(then) - countCommon(now),
     added: attacks.filter((attack) => !member.attacks.includes(attack)),
     dropped: member.attacks.filter((attack) => !attacks.includes(attack)),
   };

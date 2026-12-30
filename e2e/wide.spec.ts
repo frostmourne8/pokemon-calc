@@ -45,20 +45,18 @@ for (const width of [1440, 1920]) {
       await expect(grid).toBeInViewport({ ratio: 1 });
     });
 
-    test('shows a Pokémon, its grid and its matchups side by side', async ({ page }) => {
+    test('shows who a Pokémon is beside its grid, with its attacks below that', async ({ page }) => {
       await page.goto('/');
-      for (const [view, picker, gridName, results] of [
-        ['My Pokémon', 'Your Pokémon', 'Coverage', 'Matchups'],
-        ['Opponent', 'Opponent', 'Your options', 'What to use'],
-      ] as const) {
-        await page.getByRole('button', { name: view, exact: true }).click();
-        const group = page.getByRole('group', { name: picker, exact: true });
-        await group.getByRole('group', { name: 'Types' }).getByRole('button', { name: 'Fire' }).click();
-        const grid = page.getByRole('region', { name: gridName }).getByRole('grid');
-        await expectSideBySide(page, [group, grid, page.getByRole('region', { name: results })]);
-        await expect(grid).toBeInViewport({ ratio: 1 });
-        await expectPageFits(page);
-      }
+      await page.getByRole('combobox', { name: 'Search by name' }).fill('Garchomp');
+      await page.getByRole('option', { name: /Garchomp/ }).first().click();
+      const grid = page.getByRole('region', { name: 'Coverage' }).getByRole('grid');
+      await expect(page.getByRole('table', { name: 'By leveling up' })).toBeAttached();
+      const used = page.getByRole('region', { name: 'Attacks used' });
+      await expectSideBySide(page, [page.getByRole('region', { name: 'Defences' }), grid, used]);
+      const above = await grid.boundingBox();
+      const attacks = await page.getByRole('region', { name: 'Attacks it learns' }).boundingBox();
+      expect(attacks?.y).toBeGreaterThan((above?.y ?? 0) + (above?.height ?? 0));
+      expect(attacks?.x).toBeLessThan((above?.x ?? 0) + 1);
     });
 
     test('shows both sides of a battle beside the result', async ({ page }) => {

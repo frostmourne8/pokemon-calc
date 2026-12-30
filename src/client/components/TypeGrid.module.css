@@ -68,8 +68,9 @@
   height: 1.5rem;
 }
 
-/* Striped in the colour of covered squares, so that only the real gaps in a team stand out. */
-.team .blank {
+/* Striped in the colour of covered squares, so that only what matters stands out: real gaps, or real matchups. */
+.team .blank,
+.blank.never {
   --stripe: var(--covered);
   background: repeating-linear-gradient(
     135deg,
@@ -123,6 +124,16 @@
   font-weight: 700;
 }
 
+/* What a swap would leave open. The minus tells it from the rest without its colour. */
+.square.losing {
+  --on-grade: rgb(255 255 255 / 80%);
+  border-color: transparent;
+  background: var(--bad);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
 /* One Pokémon's matchups. Both grades of good share a colour, as do both of bad, to show trends. */
 .square.veryGood,
 .square.good {
@@ -141,22 +152,37 @@
   background: var(--bad);
 }
 
-/* The extremes carry an emoji. */
-.square.veryGood,
-.square.veryBad {
-  font-size: 1rem;
-  font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+.arrows {
+  position: absolute;
+  inset: 0;
+  width: 0.8125rem;
+  margin: auto;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-/* The explosion's and the wilted flower's dark parts sink into the colour without an outline. */
-.square.veryGood,
-.choices .square.veryBad {
-  font-size: 1.125rem;
-  text-shadow:
-    1px 0 #fff,
-    -1px 0 #fff,
-    0 1px #fff,
-    0 -1px #fff;
+/* How a combination that isn't met yet will go: the same colours, faint and striped. */
+.blank:is(.veryGood, .good, .neutral, .veryBad, .bad) {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--stripe) 45%, var(--surface)) 0 2px,
+    color-mix(in srgb, var(--stripe) 12%, var(--surface)) 2px 6px
+  );
+}
+
+.blank:is(.veryGood, .good) {
+  --stripe: var(--good);
+}
+
+.blank.neutral {
+  --stripe: var(--line);
+}
+
+.blank:is(.veryBad, .bad) {
+  --stripe: var(--bad);
 }
 
 /* Many Pokémon have these types. */
@@ -169,7 +195,7 @@
  * A dark line would be lost on these, so theirs is light, just inside the edge. `:where` lets the
  * outlines for a chosen or focused square win.
  */
-.square:where(.common):where(.highlighted, .filling, .good, .veryGood, .bad, .veryBad) {
+.square:where(.common):where(.highlighted, .filling, .losing, .good, .veryGood, .bad, .veryBad) {
   --common: transparent;
   outline: 2px solid var(--on-grade);
   outline-offset: -3px;

@@ -14,23 +14,23 @@ const press = (name: string): void => {
 
 it('raises and lowers each cutoff by a half', () => {
   render(<CutoffControls />);
-  expect([shown('Good above'), shown('Bad below')]).toEqual(['3×', '0.5×']);
-  press('Raise good above');
-  expect(shown('Good above')).toBe('3.5×');
-  press('Lower good above');
-  press('Lower good above');
-  press('Raise bad below');
-  expect([shown('Good above'), shown('Bad below')]).toEqual(['2.5×', '1×']);
+  expect([shown('Good at'), shown('Bad below')]).toEqual(['3×', '0.5×']);
+  press('Raise good cutoff');
+  expect(shown('Good at')).toBe('3.5×');
+  press('Lower good cutoff');
+  press('Lower good cutoff');
+  press('Raise bad cutoff');
+  expect([shown('Good at'), shown('Bad below')]).toEqual(['2.5×', '1×']);
   expect(cutoffs.value).toEqual({ upper: 2.5, lower: 1 });
 });
 
 it('stops at both ends', () => {
   cutoffs.value = { upper: 15.5, lower: 0.5 };
   render(<CutoffControls />);
-  press('Raise good above');
-  press('Lower bad below');
+  press('Raise good cutoff');
+  press('Lower bad cutoff');
   expect(cutoffs.value).toEqual({ upper: 16, lower: 0 });
-  for (const name of ['Raise good above', 'Lower bad below']) {
+  for (const name of ['Raise good cutoff', 'Lower bad cutoff']) {
     expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
   }
 });
@@ -38,8 +38,8 @@ it('stops at both ends', () => {
 it('takes a number typed into an earlier version to the next half', () => {
   cutoffs.value = { upper: 2.2, lower: 0.8 };
   render(<CutoffControls />);
-  expect(shown('Good above')).toBe('2.2×');
-  press('Raise good above');
-  press('Lower bad below');
+  expect(shown('Good at')).toBe('2.2×');
+  press('Raise good cutoff');
+  press('Lower bad cutoff');
   expect(cutoffs.value).toEqual({ upper: 2.5, lower: 0.5 });
 });

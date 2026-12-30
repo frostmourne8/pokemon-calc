@@ -70,7 +70,7 @@ it.each([
   const initial: Pick = { type1: 'Fir', type2: 'Gho', attacks: ['Fir', 'Gho', 'Gro', 'Psy'] };
   render(<Harness initial={initial} kind={kind} />);
   const group = within(screen.getByRole('group', { name: legend }));
-  expect(group.getAllByRole('button')).toHaveLength(16);
+  expect(group.getAllByRole('button', { name: /^(?!About)/ })).toHaveLength(16);
   expect(group.queryByRole('button', { name: 'Fire' })).toBeNull();
   expect(group.queryByRole('button', { name: 'Ghost' })).toBeNull();
   // Own types among the four leave room for more extras.

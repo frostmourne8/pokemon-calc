@@ -10,6 +10,7 @@ import { PokemonPicker } from '../components/PokemonPicker';
 import { Prompt, ResultRow, Section } from '../components/Results';
 import { TeamRanking } from '../components/TeamRanking';
 import { TypePlate } from '../components/TypePlate';
+import { useAttacks } from '../pokedex/use-attacks';
 import type { AttackTrials } from '../state/attack-trials';
 import { useAttackTrials, withTrial } from '../state/attack-trials';
 import type { Pick, TeamMember } from '../state/picks';
@@ -18,10 +19,11 @@ import {
   battleMember,
   battleRight,
   EMPTY_PICK,
+  game,
   pickToOpponent,
-  pickToPokemon,
   team,
 } from '../state/picks';
+import { pickToPokemon } from '../state/pick-attacks';
 import styles from './BattlePage.module.css';
 import ui from './pages.module.css';
 
@@ -130,6 +132,8 @@ function yourPick(trials: AttackTrials): Pick {
 }
 
 export function BattlePage(): JSX.Element {
+  // Your Pokémon go by types until they are there.
+  useAttacks(game.value);
   const trialState = useAttackTrials();
   const { trials } = trialState;
   const member = memberInBattle();

@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
 import { findGame, GAMES } from '../../shared/games';
 import { GENERATIONS } from '../../shared/types';
-import { chosenGame, includeDlc } from '../state/picks';
+import { chooseGame, chosenGame, includeDlc } from '../state/picks';
 import styles from './GameSelect.module.css';
 
 /** Chooses the games that every tab is about, newest generation first, and whether DLC counts. */
@@ -13,7 +13,7 @@ export function GameSelect(): JSX.Element {
         <select
           value={chosenGame.value.id}
           onChange={(event) => {
-            chosenGame.value = findGame(event.currentTarget.value) ?? chosenGame.value;
+            chooseGame(findGame(event.currentTarget.value) ?? chosenGame.value);
           }}
         >
           {GENERATIONS.toReversed().map((generation) => (

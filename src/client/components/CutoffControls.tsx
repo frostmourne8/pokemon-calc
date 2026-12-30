@@ -6,23 +6,25 @@ import { cutoffs, MAX_CUTOFF, stepCutoff } from '../state/picks';
 import styles from './CutoffControls.module.css';
 
 interface StepperProps {
-  readonly label: string;
+  readonly name: string;
+  /** Says whether the value itself counts: "at" when it does. */
+  readonly limit: 'at' | 'below';
   readonly which: keyof Cutoffs;
 }
 
-function Stepper({ label, which }: StepperProps): JSX.Element {
+function Stepper({ name, limit, which }: StepperProps): JSX.Element {
   const labelId = useId();
   const value = cutoffs.value[which];
-  const action = label.toLowerCase();
+  const cutoff = `${name.toLowerCase()} cutoff`;
   return (
     <div class={styles.stepper}>
       <span id={labelId} class={styles.label}>
-        {label}
+        {`${name} ${limit}`}
       </span>
       <div class={styles.buttons}>
         <button
           type="button"
-          aria-label={`Lower ${action}`}
+          aria-label={`Lower ${cutoff}`}
           disabled={value <= 0}
           onClick={() => {
             stepCutoff(which, 'down');
@@ -35,7 +37,7 @@ function Stepper({ label, which }: StepperProps): JSX.Element {
         </output>
         <button
           type="button"
-          aria-label={`Raise ${action}`}
+          aria-label={`Raise ${cutoff}`}
           disabled={value >= MAX_CUTOFF}
           onClick={() => {
             stepCutoff(which, 'up');
@@ -52,8 +54,8 @@ function Stepper({ label, which }: StepperProps): JSX.Element {
 export function CutoffControls(): JSX.Element {
   return (
     <div class={styles.controls} role="group" aria-label="Cutoffs">
-      <Stepper label="Good above" which="upper" />
-      <Stepper label="Bad below" which="lower" />
+      <Stepper name="Good" limit="at" which="upper" />
+      <Stepper name="Bad" limit="below" which="lower" />
     </div>
   );
 }

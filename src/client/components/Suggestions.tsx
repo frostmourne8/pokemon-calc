@@ -1,28 +1,27 @@
 import type { JSX } from 'preact';
 import { useId, useRef } from 'preact/hooks';
-import type { Pokemon } from '../../shared/pokemon';
-import { pokemonTypes } from '../../shared/pokemon';
 import type { ScoredMember, SuggestOptions } from '../pokedex/teammates';
 import type { SuggestionGoal, SuggestionView, TeamMember } from '../state/picks';
 import {
   chart,
   coveragePairing,
-  coverageSquare,
   currentPick,
   cutoffs,
   extraAttacks,
   game,
-  pickToPokemon,
+  suggestCaught,
   suggestExtras,
   suggestionGoal,
   suggestionView,
   team,
+  chosenMaxLevel,
 } from '../state/picks';
+import { useAttacks } from '../pokedex/use-attacks';
+import { pickToPokemon, typesToLearn, withRealAttacks } from '../state/pick-attacks';
 import { SuggestedAttacks } from './SuggestedAttacks';
 import { SuggestedTeammates } from './SuggestedTeammates';
 import styles from './Suggestions.module.css';
 import { Toggle } from './Toggle';
-import { TypeList } from './TypeList';
 
 const VIEWS: readonly { readonly value: SuggestionView; readonly label: string }[] = [
   { value: 'teammates', label: 'Suggested teammates' },
@@ -39,8 +38,19 @@ function scoredMembers(members: readonly TeamMember[]): readonly ScoredMember[] 
   return members.flatMap((member, index) => {
     const pokemon = pickToPokemon(member);
     if (!pokemon) return [];
-    const extras = extraAttacks(currentPick(member).pick);
-    return [{ index, pokemon, extras: extras.flatMap((name) => chart.value.find(name) ?? []) }];
+    const { pick } = currentPick(withRealAttacks(member));
+    const inReach = typesToLearn(member, suggestExtras.value);
+    const learnable = pokemon.learnable?.filter(({ name }) => inReach?.includes(name) ?? true);
+    // Those that were only filled in can make way.
+    const filledIn = new Set(pick.moveset?.flatMap(({ type, filled }) => (filled ? [type] : [])));
+    const extras = extraAttacks(pick).filter((type) => !filledIn.has(type));
+    return [
+      {
+        index,
+        pokemon: learnable ? { ...pokemon, learnable } : pokemon,
+        extras: extras.flatMap((name) => chart.value.find(name) ?? []),
+      },
+    ];
   });
 }
 
@@ -86,28 +96,24 @@ function Tabs({ panelId, tabId }: TabsProps): JSX.Element {
   );
 }
 
-/** Which square the list is narrowed to. Takes the same room either way, so the list stays put. */
-function SquareFilter({ required }: { readonly required: Pokemon | undefined }): JSX.Element {
+interface CheckboxProps {
+  readonly label: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}
+
+function Checkbox({ label, checked, onChange }: CheckboxProps): JSX.Element {
   return (
-    <div class={styles.filter}>
-      {required ? (
-        <>
-          <span>Covering</span>
-          <TypeList label="Chosen square" types={pokemonTypes(required)} />
-          <button
-            type="button"
-            aria-label="Clear chosen square"
-            onClick={() => {
-              coverageSquare.value = null;
-            }}
-          >
-            Clear
-          </button>
-        </>
-      ) : (
-        'Choose a square or an uncovered common to see only what covers it.'
-      )}
-    </div>
+    <label class={styles.checkbox}>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => {
+          onChange(event.currentTarget.checked);
+        }}
+      />
+      {label}
+    </label>
   );
 }
 
@@ -117,14 +123,15 @@ export function Suggestions(): JSX.Element {
   const panelId = `${id}-panel`;
   const tabId = (view: SuggestionView): string => `${id}-${view}`;
   const view = suggestionView.value;
+  const { attacks, failed } = useAttacks(game.value);
   const members = scoredMembers(team.value);
   const options: SuggestOptions = {
     members,
     cutoffs: cutoffs.value,
     game: game.value,
     goal: suggestionGoal.value,
-    // Without members there is no grid to choose from.
-    required: members.length > 0 ? coveragePairing.value : undefined,
+    maxLevel: chosenMaxLevel.value,
+    required: coveragePairing.value,
   };
   // Renaming someone makes a new team too, but changes nothing here.
   const teamKey = JSON.stringify(members);
@@ -141,21 +148,26 @@ export function Suggestions(): JSX.Element {
               suggestionGoal.value = next;
             }}
           />
+          <Checkbox
+            label="Extra attacks"
+            checked={suggestExtras.value}
+            onChange={(checked) => {
+              suggestExtras.value = checked;
+            }}
+          />
           {view === 'teammates' && (
-            <label class={styles.checkbox}>
-              <input
-                type="checkbox"
-                checked={suggestExtras.value}
-                onChange={(event) => {
-                  suggestExtras.value = event.currentTarget.checked;
-                }}
-              />
-              Extra attacks
-            </label>
+            <Checkbox
+              label="Only caught"
+              checked={suggestCaught.value}
+              onChange={(checked) => {
+                suggestCaught.value = checked;
+              }}
+            />
           )}
         </div>
-        {members.length > 0 && <SquareFilter required={options.required} />}
-        {view === 'teammates' ? (
+        {!attacks && !failed ? (
+          <p>Loading…</p>
+        ) : view === 'teammates' ? (
           <SuggestedTeammates options={options} teamKey={teamKey} />
         ) : (
           <SuggestedAttacks options={options} teamKey={teamKey} />

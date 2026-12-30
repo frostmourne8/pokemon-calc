@@ -1,0 +1,51 @@
+.starters {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.starters h3 {
+  font-size: 0.9375rem;
+}
+
+/* Three to a row, each with its place, so that a line of three stages fits when one is opened. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  max-width: 27rem;
+}
+
+/* The place in the row decides how wide a box is. */
+.row button[data-member] {
+  min-width: 0;
+  margin-inline: 0;
+}
+
+.row [data-testid='name-pill'] {
+  max-width: none;
+}
+
+/* Room for the longest names on the narrowest phones. */
+@media (max-width: 26rem) {
+  .row {
+    gap: var(--space-1);
+  }
+
+  .row [data-testid='name-pill'] {
+    padding-inline: var(--space-1);
+    font-size: 0.6875rem;
+  }
+
+  /* The second type's colour. */
+  .row [data-testid='name-pill'] > [data-tail] {
+    width: 0.75rem;
+    margin-inline: 0 calc(-1 * var(--space-1));
+  }
+}
+
+@media (max-width: 22rem) {
+  .row [data-testid='name-pill'] {
+    padding-inline: 0.125rem;
+    font-size: 0.5938rem;
+  }
+}

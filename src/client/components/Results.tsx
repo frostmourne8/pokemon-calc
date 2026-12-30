@@ -1,19 +1,29 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useId } from 'preact/hooks';
 import type { Type } from '../../shared/types';
+import { HelpRow } from './Help';
 import { TypeList } from './TypeList';
 import styles from './Results.module.css';
 
 interface SectionProps {
   readonly title: string;
+  /** A `Help`, beside the title. */
+  readonly help?: ComponentChildren;
   readonly children: ComponentChildren;
 }
 
-export function Section({ title, children }: SectionProps): JSX.Element {
+export function Section({ title, help, children }: SectionProps): JSX.Element {
   const headingId = useId();
   return (
     <section class={styles.section} aria-labelledby={headingId}>
-      <h2 id={headingId}>{title}</h2>
+      {help === undefined ? (
+        <h2 id={headingId}>{title}</h2>
+      ) : (
+        <HelpRow>
+          <h2 id={headingId}>{title}</h2>
+          {help}
+        </HelpRow>
+      )}
       {children}
     </section>
   );

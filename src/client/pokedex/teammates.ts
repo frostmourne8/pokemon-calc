@@ -2,13 +2,13 @@ import type { Game } from '../../shared/games';
 import type { Cutoffs } from '../../shared/matchups';
 import { isGoodMatchup } from '../../shared/matchups';
 import type { Pokemon } from '../../shared/pokemon';
-import { buildPokemon, MAX_ATTACKS, pokemonTypes } from '../../shared/pokemon';
+import { MAX_ATTACKS, pokemonTypes } from '../../shared/pokemon';
 import type { AttackUpgrade, GapFill, GapPriorities } from '../../shared/suggestions';
 import { gapFinder, moreAttacks } from '../../shared/suggestions';
 import { pairingCoverage } from '../../shared/team';
 import type { Type, TypeName } from '../../shared/types';
 import { chartFor } from '../../shared/types';
-import type { SuggestionGoal } from '../state/picks';
+import type { Pick, SuggestionGoal } from '../state/picks';
 import type { DexEntry } from './pokedex';
 import { byLines, commonPairings, inFamilies, pairingsFor, pokedexFor } from './pokedex';
 
@@ -16,9 +16,13 @@ const MAX_FAMILIES = 30;
 
 export interface Suggestion extends GapFill {
   readonly entry: DexEntry;
+  /** As it would join the team, with the attacks that the numbers count. */
+  readonly pick: Pick;
   readonly types: readonly Type[];
   /** Whether it covers more of the kind being filled. */
   readonly adds: boolean;
+  /** Whether the user can use it, going by the `Limits`. */
+  readonly available: boolean;
 }
 
 /** Squares that only this member covers now, and that someone new would cover too. */
@@ -61,8 +65,36 @@ export interface SuggestOptions {
   readonly cutoffs: Cutoffs;
   readonly game: Game;
   readonly goal: SuggestionGoal;
+  /** Only against what is met by this level; null for any. */
+  readonly maxLevel: number | null;
   /** Only what covers this. */
   readonly required: Pokemon | undefined;
+}
+
+/** Where the attacks of suggested Pokémon come from. */
+export interface AttackSource {
+  /** Every type of attack that it can have. */
+  readonly typesFor: (entry: DexEntry) => readonly TypeName[];
+  /** The Pokémon with attacks of these types, and others in the slots that they leave. */
+  readonly toPick: (entry: DexEntry, types: readonly TypeName[]) => Pick;
+}
+
+/** Which Pokémon count. The rest of their lines come along. */
+export interface Limits {
+  /** Only these; null for any. */
+  readonly caught: ReadonlySet<number> | null;
+  /** Only those known to be had by this level; null for any. */
+  readonly maxLevel: number | null;
+}
+
+const NO_LIMITS: Limits = { caught: null, maxLevel: null };
+
+export function isCaught({ id }: DexEntry, { caught }: Limits): boolean {
+  return caught === null || caught.has(id);
+}
+
+export function isInLevel({ level }: DexEntry, { maxLevel }: Limits): boolean {
+  return maxLevel === null || (level !== null && level <= maxLevel);
 }
 
 export interface Suggestions<Line> {
@@ -89,49 +121,67 @@ function addsAny(fill: GapFill, goal: SuggestionGoal): boolean {
   return (goal === 'common' ? fill.common : fill.filled) > 0;
 }
 
-function prioritiesFor({ game, goal, required }: SuggestOptions): GapPriorities {
-  return { common: commonPairings(game), commonFirst: goal === 'common', required };
+function prioritiesFor({ game, goal, maxLevel, required }: SuggestOptions): GapPriorities {
+  return { common: commonPairings(game, maxLevel), commonFirst: goal === 'common', required };
 }
 
-function gapsIn({ members, cutoffs, game }: SuggestOptions): readonly Pokemon[] {
-  return pairingCoverage(members.map(({ pokemon }) => pokemon), cutoffs, pairingsFor(game))
+function gapsIn({ members, cutoffs, game, maxLevel }: SuggestOptions): readonly Pokemon[] {
+  return pairingCoverage(members.map(({ pokemon }) => pokemon), cutoffs, pairingsFor(game, maxLevel))
     .filter(({ memberIndexes }) => memberIndexes.length === 0)
     .map(({ pairing }) => pairing);
 }
 
-function countGaps(gaps: readonly Pokemon[], { game, goal }: SuggestOptions): number {
+function countGaps(gaps: readonly Pokemon[], { game, goal, maxLevel }: SuggestOptions): number {
   if (goal === 'total') return gaps.length;
-  const common = commonPairings(game);
+  const common = commonPairings(game, maxLevel);
   return gaps.filter((gap) => common.has(gap)).length;
 }
 
-/**
- * Real Pokémon that would cover the most of what the team doesn't. Without `useExtras`, only their own
- * types count as attacks.
- */
+function typeFinder({ game }: SuggestOptions): (names: readonly TypeName[]) => readonly Type[] {
+  const chart = chartFor(game.generation);
+  return (names) => names.flatMap((name) => chart.find(name) ?? []);
+}
+
+/** Works out what Pokémon would add with the best attacks for it that they can have. */
+export function suggester(
+  options: SuggestOptions,
+  { typesFor, toPick }: AttackSource,
+  limits: Limits = NO_LIMITS,
+): (entry: DexEntry) => Suggestion {
+  const toTypes = typeFinder(options);
+  const fillGaps = gapFinder(gapsIn(options), options.cutoffs, prioritiesFor(options));
+  return (entry) => {
+    const types = toTypes(entry.types);
+    const fill = fillGaps(types, toTypes(typesFor(entry)));
+    const pick = toPick(entry, fill.attacks.map(({ name }) => name));
+    const available = isCaught(entry, limits) && isInLevel(entry, limits);
+    return { entry, pick, types, adds: addsAny(fill, options.goal), available, ...fill, attacks: toTypes(pick.attacks) };
+  };
+}
+
+/** Real Pokémon that would cover the most of what the team doesn't, each with the best attacks for it that it can have. */
 export function suggestTeammates(
   options: SuggestOptions,
-  useExtras: boolean,
+  source: AttackSource,
+  limits: Limits = NO_LIMITS,
 ): Suggestions<SuggestedLine> {
-  const { members, cutoffs, game, goal } = options;
+  const { members, cutoffs, game, goal, maxLevel } = options;
+  const pairings = pairingsFor(game, maxLevel);
   const compare = byGoal(goal);
-  const chart = chartFor(game.generation);
   const gaps = gapsIn(options);
-  const fillGaps = gapFinder(gaps, cutoffs, prioritiesFor(options));
-  const toTypes = (names: readonly TypeName[]): readonly Type[] =>
-    names.flatMap((name) => chart.find(name) ?? []);
+  const suggest = suggester(options, source, limits);
 
-  const commonGaps = byLines(gaps.filter((gap) => commonPairings(game).has(gap)), game);
-  /** Once added, it has its own types as attacks too, even those that add nothing. */
+  const common = commonPairings(game, maxLevel);
+  const commonGaps = byLines(gaps.filter((gap) => common.has(gap)), game, maxLevel);
   const coveredBy = (
-    { entry, types: [type1, type2], attacks }: Suggestion,
+    { types: [type1, type2], attacks }: Suggestion,
     enemies: readonly Pokemon[],
   ): readonly Pokemon[] => {
     if (!type1) return [];
-    const pokemon = buildPokemon(type1, type2, attacks, toTypes(entry.learnable));
+    const pokemon: Pokemon = { type1, ...(type2 && { type2 }), attacks };
     return enemies.filter((enemy) => isGoodMatchup(pokemon, enemy, cutoffs));
   };
-  const coverage = pairingCoverage(members.map(({ pokemon }) => pokemon), cutoffs, pairingsFor(game));
+  const coverage = pairingCoverage(members.map(({ pokemon }) => pokemon), cutoffs, pairings);
   const uniqueTo = members.map(({ index }, i) => ({
     index,
     enemies: coverage
@@ -144,13 +194,10 @@ export function suggestTeammates(
       .filter(({ count }) => count > 0);
 
   const covering = inFamilies(pokedexFor(game)).flatMap((entries) => {
-    const suggestions = entries.map((entry) => {
-      const types = toTypes(entry.types);
-      const attacks = toTypes(entry.learnable).filter((type) => useExtras || types.includes(type));
-      const fill = fillGaps(types, attacks);
-      return { entry, types, adds: addsAny(fill, goal), ...fill };
-    });
-    const [best] = [...suggestions].sort((a, b) => compare(a, b) || b.entry.stage - a.entry.stage);
+    const suggestions = entries.map(suggest);
+    const [best] = suggestions
+      .filter(({ available }) => available)
+      .sort((a, b) => compare(a, b) || b.entry.stage - a.entry.stage);
     if (!best?.coversRequired) return [];
     return [{ members: suggestions, best }];
   });
@@ -163,7 +210,7 @@ export function suggestTeammates(
       .slice(0, MAX_FAMILIES)
       .map((line) => ({
         ...line,
-        covers: coveredBy(line.best, pairingsFor(game)).length,
+        covers: coveredBy(line.best, pairings).length,
         newCommons: coveredBy(line.best, commonGaps),
         taken: takenBy(line.best),
       })),
@@ -172,11 +219,11 @@ export function suggestTeammates(
 
 /** Attacks that would make those on the team cover more. Attacks chosen for them stay. */
 export function suggestAttacks(options: SuggestOptions): Suggestions<AttackLine> {
-  const { members, cutoffs, game, goal } = options;
+  const { members, cutoffs, game, goal, maxLevel } = options;
   const compare = byGoal(goal);
   const { types: allTypes } = chartFor(game.generation);
   const team = members.map(({ pokemon }) => pokemon);
-  const shared = { pairings: pairingsFor(game), cutoffs, ...prioritiesFor(options) };
+  const shared = { pairings: pairingsFor(game, maxLevel), cutoffs, ...prioritiesFor(options) };
 
   const covering = members.flatMap(({ index, pokemon, extras }, i): readonly AttackLine[] => {
     if (extras.length >= MAX_ATTACKS) return [];

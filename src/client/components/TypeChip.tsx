@@ -7,17 +7,22 @@ interface TypeChipProps {
   readonly type: Type;
   /** Only an outline in the type's colour, for something added to what a Pokémon is. */
   readonly outlined?: boolean;
+  /** What to say in place of the type, such as an attack of it. */
+  readonly text?: string;
+  /** The type is said some other way. */
+  readonly untitled?: boolean;
 }
 
-export function TypeChip({ type, outlined = false }: TypeChipProps): JSX.Element {
+export function TypeChip({ type, outlined = false, text, untitled = false }: TypeChipProps): JSX.Element {
   return (
     <span
+      title={text === undefined || untitled ? undefined : type.label}
       class={outlined ? `${styles.chip} ${styles.outlined}` : styles.chip}
       style={
         outlined ? { borderColor: TYPE_COLORS[type.name].background } : typeStyle(type.name)
       }
     >
-      {type.label}
+      {text ?? type.label}
     </span>
   );
 }
