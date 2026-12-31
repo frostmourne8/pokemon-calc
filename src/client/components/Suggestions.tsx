@@ -9,6 +9,7 @@ import {
   cutoffs,
   extraAttacks,
   game,
+  isTeamFull,
   suggestCaught,
   suggestExtras,
   suggestionGoal,
@@ -17,16 +18,20 @@ import {
   chosenMaxLevel,
 } from '../state/picks';
 import { useAttacks } from '../pokedex/use-attacks';
-import { pickToPokemon, typesToLearn, withRealAttacks } from '../state/pick-attacks';
+import { pickToPokemon, strengthsToLearn, typesToLearn, withRealAttacks } from '../state/pick-attacks';
 import { SuggestedAttacks } from './SuggestedAttacks';
+import { SuggestedReplacements } from './SuggestedReplacements';
 import { SuggestedTeammates } from './SuggestedTeammates';
 import styles from './Suggestions.module.css';
 import { Toggle } from './Toggle';
 
-const VIEWS: readonly { readonly value: SuggestionView; readonly label: string }[] = [
-  { value: 'teammates', label: 'Suggested teammates' },
-  { value: 'attacks', label: 'Suggested attacks' },
-];
+const VIEWS: readonly SuggestionView[] = ['teammates', 'attacks'];
+
+/** Nobody can join a full team, so then it is about who could take someone's place. */
+function labelOf(view: SuggestionView): string {
+  if (view === 'attacks') return 'Suggested attacks';
+  return isTeamFull.value ? 'Suggested replacements' : 'Suggested teammates';
+}
 
 const GOALS: readonly { readonly value: SuggestionGoal; readonly label: string }[] = [
   { value: 'total', label: 'Total' },
@@ -49,6 +54,7 @@ function scoredMembers(members: readonly TeamMember[]): readonly ScoredMember[] 
         index,
         pokemon: learnable ? { ...pokemon, learnable } : pokemon,
         extras: extras.flatMap((name) => chart.value.find(name) ?? []),
+        toLearn: strengthsToLearn(member, suggestExtras.value) ?? undefined,
       },
     ];
   });
@@ -65,13 +71,13 @@ function Tabs({ panelId, tabId }: TabsProps): JSX.Element {
   function onKeyDown(event: KeyboardEvent): void {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const other = VIEWS.findIndex(({ value }) => value !== suggestionView.value);
-    suggestionView.value = VIEWS[other]?.value ?? suggestionView.value;
+    const other = VIEWS.findIndex((value) => value !== suggestionView.value);
+    suggestionView.value = VIEWS[other] ?? suggestionView.value;
     listRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[other]?.focus();
   }
   return (
-    <div ref={listRef} class={styles.tabs} role="tablist" aria-label="Suggestions">
-      {VIEWS.map(({ value, label }) => {
+    <div ref={listRef} class={`${styles.tabs} ${isTeamFull.value ? styles.longer : ''}`} role="tablist" aria-label="Suggestions">
+      {VIEWS.map((value) => {
         const selected = value === suggestionView.value;
         return (
           <button
@@ -88,7 +94,7 @@ function Tabs({ panelId, tabId }: TabsProps): JSX.Element {
             }}
             onKeyDown={onKeyDown}
           >
-            {label}
+            {labelOf(value)}
           </button>
         );
       })}
@@ -167,10 +173,12 @@ export function Suggestions(): JSX.Element {
         </div>
         {!attacks && !failed ? (
           <p>Loading…</p>
-        ) : view === 'teammates' ? (
-          <SuggestedTeammates options={options} teamKey={teamKey} />
-        ) : (
+        ) : view === 'attacks' ? (
           <SuggestedAttacks options={options} teamKey={teamKey} />
+        ) : isTeamFull.value ? (
+          <SuggestedReplacements options={options} teamKey={teamKey} />
+        ) : (
+          <SuggestedTeammates options={options} teamKey={teamKey} />
         )}
       </div>
     </section>

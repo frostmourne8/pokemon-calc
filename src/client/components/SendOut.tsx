@@ -9,6 +9,7 @@ import { battleRows } from '../state/battles';
 import type { Pick } from '../state/picks';
 import { chosenMaxLevel, pokemonMember } from '../state/picks';
 import { Help } from './Help';
+import { LeanMark, LeanNote } from './LeanMark';
 import { HitList } from './HitList';
 import { Section } from './Results';
 import styles from './SendOut.module.css';
@@ -20,7 +21,7 @@ function verdict(ratio: Ratio): string {
 }
 
 function Row({ row, opponent }: { readonly row: BattleRow; readonly opponent: Pokemon }): JSX.Element {
-  const { index, label, member, pokemon, ratio, grade, deals, takes, mightTake } = row;
+  const { index, label, member, pokemon, ratio, grade, lean, deals, takes, mightTake } = row;
   const best = deals.filter(({ multiplier }, place) => place === 0 && multiplier > 0);
   return (
     <li class={styles.row} data-grade={grade}>
@@ -32,8 +33,11 @@ function Row({ row, opponent }: { readonly row: BattleRow; readonly opponent: Po
           pokemonMember.value = index;
         }}
       >
-        <span class={styles.verdict} title={describeMatchup(grade, ratio)}>
-          <strong>{verdict(ratio)}</strong>
+        <span class={styles.verdict} title={describeMatchup(grade, ratio, lean)}>
+          <strong>
+            {lean && <LeanMark lean={lean} />}
+            {verdict(ratio)}
+          </strong>
           <small>{GRADE_NAMES[grade]}</small>
         </span>
       </TeamPill>
@@ -73,9 +77,11 @@ export function SendOut({ pick, opponent }: SendOutProps): JSX.Element {
             Best first, by the damage it deals compared with what it takes. Green is good and red is bad, by the
             cutoffs in the settings.
           </p>
+          <LeanNote />
           <p>
-            Attacks go by how well their type works here, and only then by power, so a strong one with a slightly
-            lower number can still do more. Point at one or tap it to see its power.
+            The attack that does the most damage comes first, by its type here, its power and the stat it uses. One
+            bar of three marks weak ones, which others beat wherever they are super effective. Point at
+            one or tap it to see its power.
           </p>
           <p>
             {`After "maybe" is worse that the opponent could have learned by leveling up${chosenMaxLevel.value === null ? '' : ' to your max level'}.`}

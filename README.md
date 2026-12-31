@@ -86,7 +86,7 @@ screen** in the browser menu.
   level, since it isn't known when you can get them. Turn them off to go only by what it learns by leveling up. A box shows what the Pokémon would add: squares
   that would be unique to it, and how many are common. Below, for the best of the line: all it covers, the
   common combinations it adds, and whose unique squares it overlaps. Point at a Pokémon to see
-  the squares it would fill, marked with a plus in the grid, and what each member's unique count would become.
+  the squares it would fill, marked in the grid with why it is good there, and what each member's unique count would become.
   **Only caught** suggests only what you have checked off; the rest of each evolution line shows faded.
   Each box also shows the lowest level you can have the Pokémon at (**Lv. 15**), by finding, evolving or
   breeding it, in any version of the game. **Max level**, in the settings, suggests only those you can have by then, and counts
@@ -96,6 +96,12 @@ screen** in the browser menu.
   count; places that open after the story count only when there is no other. Levels
   come from PokéAPI up to Sword/Shield, and after that from the tables in
   [PKHeX](https://github.com/kwsch/PKHeX), read by `scripts/pkhex.ts`.
+- With a full team, **Suggested replacements** takes the place of the teammates: Pokémon that would make the team cover
+  more in someone's place, by the best swap for each. The numbers are for the whole swap: what the new one adds with the
+  best attacks it can have for it, less what only the old one covered, both listed below as **Gains** and **Loses**.
+  Point at one to see the best swap in the grid, with a minus on what would be lost, and on each member what replacing
+  that one would do; those worth replacing are framed. Point at a member under **Replaces** to see that swap instead, or press it to make it, which asks first. Or press the newcomer, and then the member who makes way. The old one's attacks
+  and name go with it. Evolution lines that are on the team already are left out.
 - The **Caught** tab lists every Pokémon in the chosen game to check off, grouped by
   level, ten levels at a time. Those of a line in the same group share a card, and
   the tab on its edge slides out the rest of the line, over the cards beside it. Those that
@@ -119,11 +125,12 @@ screen** in the browser menu.
   Where games with different starters are listed together, each has a row. Who they are is kept by hand in
   `src/client/pokedex/starters.ts`, because the data doesn't say; a new game has to be added there.
 - **Add Pokémon** on the Team tab takes the place of the team while you choose one, by name or by type, and then its attacks. The grid marks what it would fill. **Edit** changes a member's attacks and its
-  optional name, and saves as you go; for another Pokémon, remove the member and add the new one. The numbers beside
+  optional name, and saves as you go. It also turns a member into its next evolution, which keeps its attacks and any
+  nickname; for another Pokémon, remove the member and add the new one. The numbers beside
   attacks in both are the squares the whole team would gain. **Remove** asks first.
 - While the Team tab's grid is scrolled out of view, a small copy of it stays in the corner. Press it to go to the grid.
 - A **?** beside a heading explains what is under it, on every tab.
-- On the Team tab, press a member's name to highlight what it covers, and the arrow at the end or the picture
+- On the Team tab, point at a member to highlight what it covers, or press its name to keep that on, and the arrow at the end or the picture
   to see it on the Pokémon tab. Choose a square to see
   the members that cover it framed in green. "Unique" counts the
   squares that no one else on the team covers.
@@ -170,14 +177,26 @@ pnpm calc team Fir Wat/Gro
 - The Pokémon tab's grid applies the same cutoffs to every type combination. Green is good and red is
   bad. Two arrowheads up mark very good and two down very bad: more than twice as far as the cutoff, so above 6 or below 0.25
   by default.
+- An icon says why a matchup is good: a sword if mostly for the damage dealt, a shield if mostly for the damage
+  avoided, and scales for both. Each is compared with an ordinary matchup, 1.5× both ways, and has to be at least
+  twice as far from it as the other to count as "mostly". It goes by types alone, not base stats. The icons are on the
+  Pokémon tab's grid, on the Battle tab, and on the Team tab's grid for one highlighted member or a suggestion
+  pointed at.
 - On the Battle tab, choose who you are up against, by name or by types, to see who on your team to send
   out, and which attack to use. The opponent counts as having attacks of its own types,
   plus those you mark as used, which **Find an attack** looks up by name; once a real one has used four, only those count. "Maybe" marks worse ones that
-  it could have learned by leveling up. Attacks go by how well their type works, and only then by power.
+  it could have learned by leveling up. The attack that does the most damage comes first.
   Your team is ranked by damage dealt compared with damage taken, then by damage dealt. When
   neither can damage the other, that ranks just below even.
 - Attacks you try on a team member on the Pokémon tab last until you leave the tab, and change the saved
   team only if you press **Update**.
+- Where real attacks are known, power counts too. An attack's strength is its power, times the hits it does on
+  average (3 for one that hits 2 to 5 times), times the Pokémon's Attack or Sp. Atk; half of that if it takes two
+  turns. An attack is **weak** if, against every type combination in the game that it is super effective against,
+  another of the Pokémon's own attacks does at least 25% more damage. It has a mark of one bar out of three on its
+  pill, and what rests on it is only **weakly** covered: pale green in the grids, not counted in coverage or
+  suggestions. Any other attack covers whatever its type is good against. Against a single opponent, on the Battle
+  tab, the attack that does the most damage there is used. An attack whose power varies is never weak.
 - Coverage counts every enemy of one or two types. A team covers one if any member has a good matchup
   against it at the current cutoff. The enemy attacks with whichever of its own types hurts more.
 - In the web app, type combinations that no Pokémon in the chosen game has aren't counted: 113

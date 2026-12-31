@@ -1,14 +1,27 @@
 import { formatTimes } from '../shared/format';
 import type { Grade } from '../shared/grades';
-import type { Ratio } from '../shared/matchups';
+import type { Lean, Ratio, Weakness } from '../shared/matchups';
+import type { Pokemon } from '../shared/pokemon';
 
 export const GRADE_NAMES: Readonly<Record<Grade, string>> = {
   'very-good': 'very good',
   good: 'good',
+  weak: 'weakly good',
   neutral: 'neutral',
   bad: 'bad',
   'very-bad': 'very bad',
 };
+
+export const LEAN_NAMES: Readonly<Record<Lean, string>> = {
+  offense: 'offensive',
+  defense: 'defensive',
+  balanced: 'balanced',
+};
+
+/** Goes after a grade, or whatever else says that it is good. */
+export function leanSuffix(lean: Lean | null): string {
+  return lean === null ? '' : ` (${LEAN_NAMES[lean]})`;
+}
 
 function explain(ratio: Ratio): string {
   if (ratio === null) return 'neither can damage the other';
@@ -24,7 +37,13 @@ function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** For example "Very good: you deal 8× the damage you take". */
-export function describeMatchup(grade: Grade, ratio: Ratio): string {
-  return `${capitalise(GRADE_NAMES[grade])}: ${explain(ratio)}`;
+/** For example "Mud-Slap is 3×, but Take Down does more". */
+export function explainWeakness({ strengths }: Pokemon, { attack, multiplier, better }: Weakness): string {
+  const nameOf = ({ name, label }: Weakness['attack']): string => strengths?.[name]?.name ?? label;
+  return `${nameOf(attack)} is ${formatTimes(multiplier)}, but ${nameOf(better)} does more`;
+}
+
+/** For example "Very good: you deal 8× the damage you take (balanced)". */
+export function describeMatchup(grade: Grade, ratio: Ratio, lean: Lean | null): string {
+  return `${capitalise(GRADE_NAMES[grade])}: ${explain(ratio)}${leanSuffix(lean)}`;
 }

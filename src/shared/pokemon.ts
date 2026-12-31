@@ -1,5 +1,15 @@
-import type { Type } from './types';
+import type { Type, TypeName } from './types';
 import { toType } from './types';
+
+/** A real attack, to compare with the others of the same Pokémon. */
+export interface KnownAttack {
+  readonly name: string;
+  /** Goes up with the damage it does, before any types. */
+  readonly strength: number;
+}
+
+/** The strongest attack of each type. A type is missing when it isn't known how strong that is. */
+export type AttackStrengths = Readonly<Partial<Record<TypeName, KnownAttack>>>;
 
 export interface Pokemon {
   readonly type1: Type;
@@ -8,6 +18,10 @@ export interface Pokemon {
   readonly attacks: readonly Type[];
   /** Every attack type it could have; missing when that isn't known, so any type could be. */
   readonly learnable?: readonly Type[];
+  /** Without it, attacks are only told apart by type. */
+  readonly strengths?: AttackStrengths;
+  /** Its weak attacks, each with the one that beats it: see `withStrengths`. */
+  readonly weak?: Readonly<Partial<Record<TypeName, TypeName>>>;
 }
 
 export const MAX_ATTACKS = 4;

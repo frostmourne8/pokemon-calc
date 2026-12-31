@@ -48,8 +48,16 @@
 }
 
 .verdict strong {
+  display: flex;
+  gap: 0.25em;
+  align-items: center;
   font-size: 1.5rem;
   line-height: 1;
+}
+
+.verdict svg {
+  width: 0.8em;
+  height: 0.8em;
 }
 
 .verdict small::first-letter {

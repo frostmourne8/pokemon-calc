@@ -9,10 +9,12 @@ import type { Pick } from '../state/picks';
 import { currentPick, extraAttacks, toggleAttack } from '../state/picks';
 import { pickToPokemon } from '../state/pick-attacks';
 import { removeMove } from '../state/real-attacks';
+import { weakNotes } from '../state/weak-attacks';
 import styles from './AttackSlots.module.css';
 import { Section } from './Results';
 import { Tip, useTip } from './Tip';
 import { TypeChip } from './TypeChip';
+import { WeakMark } from './WeakMark';
 
 interface AttackSlotsProps {
   readonly pick: Pick;
@@ -94,26 +96,32 @@ function Slots({ children }: { readonly children: readonly JSX.Element[] }): JSX
 interface RealSlotsProps extends AttackSlotsProps {
   readonly details: AttackDetails;
   readonly moveset: Moveset;
+  /** See `weakNotes`. */
+  readonly weak?: ReadonlyMap<string, string>;
 }
 
-function realSlots({ pick, details, moveset, onChange }: RealSlotsProps): readonly JSX.Element[] {
+function realSlots({ pick, details, moveset, weak, onChange }: RealSlotsProps): readonly JSX.Element[] {
   const known = new Map(
     details.sections.flatMap(({ attacks }) => attacks.map(({ attack }) => [attack.name, attack] as const)),
   );
   return moveset.map(({ type, name }, index) => {
     const attack = name === null ? undefined : known.get(name);
+    const weakness = name === null ? undefined : weak?.get(name);
     return (
       <Slot
         key={index}
         type={type && toType(type)}
         own={type === pick.type1 || type === pick.type2}
         name={name ?? undefined}
-        about={attack?.about}
+        about={attack && [attack.about, weakness].filter((text) => text !== undefined).join(' ')}
         onRemove={() => {
           onChange(removeMove(pick, index));
         }}
       >
-        <span class={styles.move}>{name}</span>
+        <span class={styles.move}>
+          {name}
+          {weakness !== undefined && <WeakMark />}
+        </span>
         {attack && <span class={styles.power}>{powerText(attack)}</span>}
       </Slot>
     );
@@ -137,7 +145,7 @@ export function SeenSlots({ pick, details, onChange }: SeenSlotsProps): JSX.Elem
 export function AttackSlots({ pick, details, onChange }: AttackSlotsProps): JSX.Element {
   const current = currentPick(pick).pick;
   if (details && current.moveset) {
-    return <Slots>{realSlots({ pick: current, details, moveset: current.moveset, onChange })}</Slots>;
+    return <Slots>{realSlots({ pick: current, details, moveset: current.moveset, weak: weakNotes(pickToPokemon(pick)), onChange })}</Slots>;
   }
   const extras = extraAttacks(current);
   const used = pickToPokemon(pick)?.attacks ?? [];

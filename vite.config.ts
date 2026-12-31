@@ -11,6 +11,8 @@ export default defineConfig({
     allowedHosts: ['.ts.net'],
   },
   test: {
+    // Tests of whole pages take a while when the browser tests run beside them.
+    testTimeout: 20_000,
     include: ['src/**/*.test.{ts,tsx}'],
     environment: 'node',
     restoreMocks: true,

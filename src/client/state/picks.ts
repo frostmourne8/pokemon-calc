@@ -79,6 +79,30 @@ export const suggestCaught: Signal<boolean> = signal(false);
 export const coverageSquare: Signal<string | null> = signal<string | null>(null);
 /** Someone being considered for the team, to show what adding them would change. Not saved. */
 export const previewedMember: Signal<TeamMember | null> = signal<TeamMember | null>(null);
+/** One way for someone new to join a full team. */
+export interface Swap {
+  /** The newcomer, with the best attacks for this place. */
+  readonly member: TeamMember;
+  /** What the team would cover more, or less when negative. */
+  readonly all: number;
+  readonly common: number;
+}
+/** Someone new for a full team, in the place of any of those on it. */
+export interface SwapOffer {
+  readonly id: number;
+  readonly name: string;
+  /** By place in the team. */
+  readonly swaps: readonly Swap[];
+  /** The places where it does the team good, best first. */
+  readonly good: readonly number[];
+  /** The place to show the swap for, if not the best. */
+  readonly place?: number;
+}
+/** The one being pointed at. Not saved. */
+export const pointedOffer: Signal<SwapOffer | null> = signal<SwapOffer | null>(null);
+/** The one that was chosen, which stays until it is clear who makes way. Not saved. */
+export const chosenOffer: Signal<SwapOffer | null> = signal<SwapOffer | null>(null);
+export const shownOffer: ReadonlySignal<SwapOffer | null> = computed(() => chosenOffer.value ?? pointedOffer.value);
 /** Whoever is being put together to add, which shows too while no other is considered. Not saved. */
 export const joiningMember: Signal<TeamMember | null> = signal<TeamMember | null>(null);
 /** That square's type combination; undefined when none is chosen or it is blank now. */
@@ -92,6 +116,7 @@ export const pokemonMember: Signal<ShownMember> = signal<ShownMember>('custom');
 export const battleRight: Signal<Pick> = signal<Pick>(EMPTY_PICK);
 /** The team for the chosen game. */
 export const team: Signal<readonly TeamMember[]> = signal<readonly TeamMember[]>([]);
+export const isTeamFull: ReadonlySignal<boolean> = computed(() => team.value.length >= MAX_TEAM);
 /** Teams by the id of their game. */
 export type TeamsByGame = Readonly<Record<string, readonly TeamMember[]>>;
 /** Goes up when a file is imported, which makes what is open about the old team pointless. */
@@ -307,6 +332,41 @@ export function putInTeam(pick: Pick, position: number): TeamMember {
   return member;
 }
 
+/** Shows what someone new for a full team would change, while it is pointed at or asked about. */
+export function pointAt(offer: SwapOffer | null): void {
+  pointedOffer.value = offer;
+}
+
+/** What the last swap did, and where it was made, which is where to say so. Not saved. */
+export interface SwapNote {
+  readonly text: string;
+  readonly madeIn: 'team' | 'suggestions';
+}
+export const swapNote: Signal<SwapNote | null> = signal<SwapNote | null>(null);
+
+/** Puts someone new in a member's place. */
+export function makeSwap({ name, swaps }: SwapOffer, place: number, madeIn: SwapNote['madeIn']): void {
+  const member = team.value[place];
+  const swap = swaps[place];
+  if (!member || !swap) return;
+  batch(() => {
+    swapNote.value = { text: `Replaced ${givenName(member) ?? `Pokémon ${place + 1}`} with ${name}.`, madeIn };
+    dropOffers();
+    // The square has served its purpose, so go back to showing everyone.
+    coverageSquare.value = null;
+    updateTeamMember(place, swap.member);
+  });
+}
+
+/** Lets go of whoever was being looked at or chosen. */
+export function dropOffers(): void {
+  batch(() => {
+    previewedMember.value = null;
+    pointedOffer.value = null;
+    chosenOffer.value = null;
+  });
+}
+
 export function updateTeamMember(index: number, next: TeamMember): void {
   team.value = team.value.map((member, i) => (i === index ? next : member));
 }
@@ -346,7 +406,8 @@ export function chooseGame(next: Game): void {
     otherTeams.value = team.value.length === 0 ? rest : { ...rest, [id]: team.value };
     chosenGame.value = next;
     replaceTeam(nextTeam);
-    previewedMember.value = null;
+    dropOffers();
+    swapNote.value = null;
   });
 }
 
@@ -361,7 +422,8 @@ export function resetPicks(): void {
     suggestCaught.value = false;
     chosenMaxLevel.value = null;
     coverageSquare.value = null;
-    previewedMember.value = null;
+    dropOffers();
+    swapNote.value = null;
     battleRight.value = EMPTY_PICK;
     team.value = [];
     otherTeams.value = {};

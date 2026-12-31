@@ -5,8 +5,10 @@ import { loadAttacks } from '../pokedex/attacks';
 import type { DexEntry } from '../pokedex/pokedex';
 import { findPokemon } from '../pokedex/pokedex';
 import { howToLearn, pickToPokemon, suggestedAttacks, typesToLearn, withLearned, withRealAttacks } from './pick-attacks';
+import { attackOffers } from './attack-offers';
 import type { Pick } from './picks';
-import { chosenGame, chosenMaxLevel, game, pickPokemon, resetPicks } from './picks';
+import { weakNotes } from './weak-attacks';
+import { chosenGame, chosenMaxLevel, cutoffs, game, pickPokemon, resetPicks } from './picks';
 
 function entry(id: number): DexEntry {
   const found = findPokemon(id, game.value);
@@ -115,5 +117,52 @@ describe('with real attacks', () => {
     expect(howToLearn(rockruff, 'Bite', false)).toBe('Lv. 20');
     expect(howToLearn(rockruff, 'Fire Fang', true)).toBe('TM08');
     expect(howToLearn(rockruff, 'Fire Fang', false)).toBeNull();
+  });
+});
+
+describe('weak attacks', () => {
+  const CORVIKNIGHT = 823;
+  const withDark = (dark: string): Pick => ({
+    ...pickPokemon(entry(CORVIKNIGHT)),
+    attacks: ['Dar', 'Fly'],
+    moveset: [
+      { type: 'Dar', name: dark },
+      { type: 'Fly', name: 'Brave Bird' },
+    ],
+  });
+  beforeEach(async () => {
+    resetPicks();
+    chosenGame.value = findGame('sword-shield') ?? DEFAULT_GAME;
+    await loadAttacks(game.value);
+  });
+
+  it('are those that others beat wherever they are super effective', () => {
+    expect([...weakNotes(pickToPokemon(withDark('Power Trip')))]).toEqual([
+      [
+        'Power Trip',
+        'Weak: everywhere that Dark is super effective, another of its attacks does more, mostly Brave Bird.',
+      ],
+    ]);
+    expect(weakNotes(pickToPokemon(withDark('Payback'))).size).toBe(0);
+  });
+
+  it('are not those that another one only beats somewhere', () => {
+    const SEISMITOAD = 537;
+    const moveset = [
+      { type: 'Wat', name: 'Bubble Beam' },
+      { type: 'Gro', name: 'Mud Shot' },
+      { type: 'Fig', name: 'Drain Punch' },
+      { type: 'Poi', name: 'Acid' },
+    ] as const;
+    const pick: Pick = { ...pickPokemon(entry(SEISMITOAD)), attacks: moveset.map(({ type }) => type), moveset };
+    expect([...weakNotes(pickToPokemon(pick)).keys()]).toEqual([]);
+  });
+
+  it('promise less than strong ones of the same type', () => {
+    cutoffs.value = { upper: 2, lower: 0.5 };
+    const { offerFor } = attackOffers({ ...withDark('Power Trip'), attacks: ['Fly'], moveset: [{ type: 'Fly', name: 'Brave Bird' }] });
+    expect(offerFor('Dar', 'Power Trip').good).toBeLessThan(offerFor('Dar', 'Payback').good);
+    // Even once it has the type.
+    expect(attackOffers(withDark('Power Trip')).offerFor('Dar', 'Payback').good).toBeGreaterThan(0);
   });
 });

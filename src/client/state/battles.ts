@@ -1,8 +1,8 @@
 import { rankTeam } from '../../shared/battle';
 import type { Grade } from '../../shared/grades';
-import { gradeOf } from '../../shared/grades';
-import type { Ratio } from '../../shared/matchups';
-import { attackMultiplier } from '../../shared/matchups';
+import { gradeOf, isGoodGrade } from '../../shared/grades';
+import type { Lean, Ratio } from '../../shared/matchups';
+import { attackMultiplier, leanOf } from '../../shared/matchups';
 import type { Pokemon } from '../../shared/pokemon';
 import { MAX_ATTACKS } from '../../shared/pokemon';
 import type { Type } from '../../shared/types';
@@ -10,7 +10,7 @@ import { attackDetails } from '../pokedex/attacks';
 import type { Pick, TeamMember } from './picks';
 import { chart, currentPick, cutoffs, pickToOpponent, team } from './picks';
 import { gameAttacks, withRealAttacks } from './pick-attacks';
-import { countsByType, isBeyond, strengthOf } from './real-attacks';
+import { countsByType, isBeyond, knownStrength } from './real-attacks';
 import { scoredTeam } from './team-coverage';
 
 /** An attack and how well it works on the other side. */
@@ -29,7 +29,9 @@ export interface BattleRow {
   readonly pokemon: Pokemon;
   readonly ratio: Ratio;
   readonly grade: Grade;
-  /** What its attacks do, best first. */
+  /** What makes it good; null when it isn't. */
+  readonly lean: Lean | null;
+  /** What its attacks do, the one that does the most damage first. */
   readonly deals: readonly Hit[];
   /** The worst that the opponent does to it, as far as is known; empty when that is nothing. */
   readonly takes: readonly Hit[];
@@ -47,13 +49,27 @@ export function opponentOf(pick: Pick): Pokemon | null {
 }
 
 interface Known extends Omit<Hit, 'multiplier'> {
-  readonly strength: number;
+  /** Null when it isn't known. */
+  readonly strength: number | null;
 }
 
+/** The most effective first. */
 function toHits(attacks: readonly Known[], source: Pokemon, target: Pokemon): readonly Hit[] {
   return attacks
     .map((attack) => ({ ...attack, multiplier: attackMultiplier(attack.type, source, target) }))
-    .toSorted((a, b) => b.multiplier - a.multiplier || b.strength - a.strength)
+    .toSorted((a, b) => b.multiplier - a.multiplier || (b.strength ?? 0) - (a.strength ?? 0))
+    .map(({ type, name, multiplier }) => ({ type, name, multiplier }));
+}
+
+/** The one that does the most damage first. One that isn't known could be as strong as any. */
+function byDamage(attacks: readonly Known[], source: Pokemon, target: Pokemon): readonly Hit[] {
+  const most = Math.max(1, ...attacks.map(({ strength }) => strength ?? 0));
+  return attacks
+    .map((attack) => {
+      const multiplier = attackMultiplier(attack.type, source, target);
+      return { ...attack, multiplier, damage: multiplier * (attack.strength ?? most) };
+    })
+    .toSorted((a, b) => b.damage - a.damage || b.multiplier - a.multiplier)
     .map(({ type, name, multiplier }) => ({ type, name, multiplier }));
 }
 
@@ -67,10 +83,10 @@ function knownAttacks(pick: Pick, pokemon: Pokemon): readonly Known[] {
     const type = move.uncounted ? undefined : chart.value.find(move.type);
     if (!type) return [];
     const attack = move.name === null ? undefined : all.get(move.name);
-    return [{ type, name: move.name, strength: attack && details ? strengthOf(attack, details) : 0 }];
+    return [{ type, name: move.name, strength: attack && details ? knownStrength(attack, details) : null }];
   });
   const others = pokemon.attacks.filter((type) => !named.some((one) => one.type === type));
-  return [...named, ...others.map((type) => ({ type, name: null, strength: 0 }))];
+  return [...named, ...others.map((type) => ({ type, name: null, strength: null }))];
 }
 
 /** What a real opponent could have learned by leveling up, of which it may have shown some. */
@@ -84,7 +100,7 @@ function possibleAttacks(pick: Pick): readonly Known[] {
   const byName = new Map(learned.map(({ attack }) => [attack.name, attack]));
   return [...byName.values()].flatMap((attack) => {
     const type = attack.type === null ? undefined : chart.value.find(attack.type);
-    return type ? [{ type, name: attack.name, strength: strengthOf(attack, details) }] : [];
+    return type ? [{ type, name: attack.name, strength: knownStrength(attack, details) }] : [];
   });
 }
 
@@ -104,11 +120,13 @@ export function battleRows(opponentPick: Pick, opponent: Pokemon): readonly Batt
   return rankTeam(
     members.map(({ pokemon }) => pokemon),
     opponent,
-  ).flatMap(({ memberIndex, summary }) => {
+    cutoffs.value,
+  ).flatMap(({ memberIndex, summary, edge }) => {
     const scored = members[memberIndex];
     const member = scored && team.value[scored.index];
     if (!member) return [];
     const { pokemon } = scored;
+    const grade = gradeOf(edge, cutoffs.value);
     const worst = summary.scariestUsed.multiplier;
     const worse = toHits(possible, opponent, pokemon).filter(
       ({ multiplier }) => multiplier > Math.max(worst, WORRYING),
@@ -117,9 +135,10 @@ export function battleRows(opponentPick: Pick, opponent: Pokemon): readonly Batt
       {
         ...scored,
         member,
-        ratio: summary.usedEdge,
-        grade: gradeOf(summary.usedEdge, cutoffs.value),
-        deals: toHits(knownAttacks(withRealAttacks(member), pokemon), pokemon, opponent),
+        ratio: edge,
+        grade,
+        lean: isGoodGrade(grade) ? leanOf(pokemon, opponent) : null,
+        deals: byDamage(knownAttacks(withRealAttacks(member), pokemon), pokemon, opponent),
         takes: worstOf(toHits(known, opponent, pokemon)),
         mightTake: worstOf(worse).slice(0, 2),
       },

@@ -385,7 +385,7 @@ it('highlights what the selected members cover, one or several', () => {
   render(<TeamPage />);
   fireEvent.click(button('Highlight Pokémon 2'));
   expect(isPressed('Highlight Pokémon 2')).toBe(true);
-  expect(button('Electric: covered by Water/Ground, highlighted')).toBeTruthy();
+  expect(button('Electric: covered by Water/Ground, highlighted (defensive)')).toBeTruthy();
   expect(button('Grass: covered by Fire')).toBeTruthy();
   fireEvent.click(button('Highlight Pokémon 1'));
   expect(button('Grass: covered by Fire, highlighted')).toBeTruthy();
@@ -450,6 +450,64 @@ it('shows how many squares only each member covers', () => {
   expect(uniques()[1]).toBeGreaterThan(0);
 });
 
+describe('pointing at a member', () => {
+  const box = (name: string): HTMLElement => button(`Highlight ${name}`).parentElement ?? document.body;
+  const point = (name: string, pointerType = 'mouse'): void => {
+    fireEvent.pointerEnter(box(name), { pointerType });
+  };
+  const leave = (name: string): void => {
+    fireEvent.pointerLeave(box(name), { pointerType: 'mouse' });
+  };
+  const highlightedSquares = (): readonly HTMLElement[] => screen.queryAllByRole('button', { name: /, highlighted/ });
+
+  beforeEach(() => {
+    team.value = [FIRE, WATER_GROUND];
+    render(<TeamPage />);
+  });
+
+  it('highlights what it covers for as long as that lasts, without selecting it', () => {
+    point('Pokémon 2');
+    expect(button('Electric: covered by Water/Ground, highlighted (defensive)')).toBeTruthy();
+    expect(isPressed('Highlight Pokémon 2')).toBe(false);
+    leave('Pokémon 2');
+    expect(highlightedSquares()).toEqual([]);
+  });
+
+  it('shows it alone, then those that are selected again', () => {
+    fireEvent.click(button('Highlight Pokémon 1'));
+    point('Pokémon 2');
+    expect(button('Grass: covered by Fire')).toBeTruthy();
+    expect(button('Electric: covered by Water/Ground, highlighted (defensive)')).toBeTruthy();
+    leave('Pokémon 2');
+    expect(button('Grass: covered by Fire, highlighted (balanced)')).toBeTruthy();
+    expect(button('Electric: covered by Water/Ground')).toBeTruthy();
+  });
+
+  it('shows what a click selects right away', () => {
+    fireEvent.click(button('Highlight Pokémon 1'));
+    point('Pokémon 2');
+    fireEvent.click(button('Highlight Pokémon 2'));
+    expect(button('Grass: covered by Fire, highlighted')).toBeTruthy();
+    fireEvent.click(button('Highlight Pokémon 1'));
+    fireEvent.click(button('Highlight Pokémon 2'));
+    expect(highlightedSquares()).toEqual([]);
+  });
+
+  it('takes a mouse, since a tap would leave it on', () => {
+    point('Pokémon 2', 'touch');
+    expect(highlightedSquares()).toEqual([]);
+  });
+
+  it('is over once it is removed', () => {
+    point('Pokémon 2');
+    removeMember('Pokémon 2');
+    expect(highlightedSquares()).toEqual([]);
+    point('Pokémon 1');
+    removeMember('Pokémon 1');
+    expect(highlightedSquares()).toEqual([]);
+  });
+});
+
 it('keeps the same members highlighted when another is removed', () => {
   team.value = [FIRE, WATER_GROUND];
   render(<TeamPage />);
@@ -469,7 +527,7 @@ it('cannot highlight a member that has no type', () => {
   expect(screen.queryByRole('button', { name: 'Highlight Pokémon 1' })).toBeNull();
   expect(screen.queryByText(/ highlighted$/)).toBeNull();
   fireEvent.click(button('Highlight Pokémon 2'));
-  expect(button('Steel: covered by Fire, highlighted')).toBeTruthy();
+  expect(button('Steel: covered by Fire, highlighted (balanced)')).toBeTruthy();
 });
 
 const typeName = (text: string): void => {
@@ -485,7 +543,7 @@ it('names a member and uses the name everywhere', () => {
   expect(screen.getByRole('heading', { name: /^Blaze ?\(/ })).toBeTruthy();
   expect(button('Grass: covered by Blaze')).toBeTruthy();
   fireEvent.click(button('Highlight Blaze'));
-  expect(button('Steel: covered by Water/Ground, Blaze, highlighted')).toBeTruthy();
+  expect(button('Steel: covered by Water/Ground, Blaze, highlighted (balanced)')).toBeTruthy();
 });
 
 it('goes back to the numbered name when the name is cleared or blank', () => {

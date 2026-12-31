@@ -3,19 +3,22 @@ import type { JSX } from 'preact';
 import { useMemo } from 'preact/hooks';
 import type { Grade } from '../../shared/grades';
 import { pairingGrades } from '../../shared/grades';
+import type { Lean } from '../../shared/matchups';
 import type { Pokemon } from '../../shared/pokemon';
 import { pokemonTypes } from '../../shared/pokemon';
 import { pairingsFor } from '../pokedex/pokedex';
 import { common, chosenMaxLevel, cutoffs, game, pairings } from '../state/picks';
-import { describeMatchup, GRADE_NAMES } from '../grade-text';
+import { describeMatchup, explainWeakness, GRADE_NAMES, leanSuffix } from '../grade-text';
 import { Help } from './Help';
-import { MatchupNote } from './MatchupNote';
+import { LeanMark, LeanNote } from './LeanMark';
+import { MatchupNote, WeakNote } from './MatchupNote';
 import { TypeGrid } from './TypeGrid';
 import styles from './TypeGrid.module.css';
 
 const GRADE_CLASSES: Readonly<Record<Grade, string | undefined>> = {
   'very-good': styles.veryGood,
   good: styles.good,
+  weak: styles.weak,
   neutral: styles.neutral,
   bad: styles.bad,
   'very-bad': styles.veryBad,
@@ -24,16 +27,23 @@ const GRADE_CLASSES: Readonly<Record<Grade, string | undefined>> = {
 /** Two arrowheads, up or down, tell the extremes from the milder grade of the same colour. */
 function Arrows({ down = false }: { readonly down?: boolean }): JSX.Element {
   return (
-    <svg class={styles.arrows} viewBox="0 0 12 12" aria-hidden="true">
+    <svg class={styles.arrows} viewBox="0 0 12 12" data-mark={down ? 'down' : 'up'} aria-hidden="true">
       <path d={down ? 'M2 2l4 3.5L10 2M2 6.5L6 10l4-3.5' : 'M2 5.5L6 2l4 3.5M2 10l4-3.5L10 10'} />
     </svg>
   );
 }
 
-const MARKS: Readonly<Partial<Record<Grade, JSX.Element>>> = {
-  'very-good': <Arrows />,
-  'very-bad': <Arrows down />,
-};
+/** Why a good one is good, and arrows on the extremes. */
+function marksOf(grade: Grade, lean: Lean | null): JSX.Element | undefined {
+  if (grade === 'very-bad') return <Arrows down />;
+  if (lean === null) return undefined;
+  return (
+    <span class={styles.marks}>
+      <LeanMark lean={lean} hidden />
+      {grade === 'very-good' && <Arrows />}
+    </span>
+  );
+}
 
 interface MatchupGridProps {
   readonly pokemon: Pokemon;
@@ -52,6 +62,8 @@ export function MatchupHelp(): JSX.Element {
       <p>
         {`Common ones are outlined. ${maxLevel === null ? "Striped ones don't exist." : 'Faint ones come after that level, and green stripes never do.'}`}
       </p>
+      <LeanNote />
+      <WeakNote kind="good" />
       <p>Choose a square for details.</p>
       <MatchupNote />
     </Help>
@@ -66,13 +78,13 @@ export function MatchupGrid({ pokemon, chosen }: MatchupGridProps): JSX.Element 
   const maxLevel = chosenMaxLevel.value;
   const squares = useMemo(
     () =>
-      pairingGrades(pokemon, currentCutoffs, currentPairings).map(({ pairing, ratio, grade }) => ({
+      pairingGrades(pokemon, currentCutoffs, currentPairings).map(({ pairing, ratio, grade, weakness, lean }) => ({
         types: pokemonTypes(pairing),
         common: currentCommon.has(pairing),
-        summary: GRADE_NAMES[grade],
-        details: describeMatchup(grade, ratio),
+        summary: `${GRADE_NAMES[grade]}${leanSuffix(lean)}`,
+        details: weakness ? `Weakly good: ${explainWeakness(pokemon, weakness)}` : describeMatchup(grade, ratio, lean),
         className: GRADE_CLASSES[grade],
-        text: MARKS[grade],
+        text: marksOf(grade, lean),
       })),
     [pokemon, currentCutoffs, currentPairings, currentCommon],
   );

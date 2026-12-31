@@ -5,6 +5,7 @@ import { pokemonTypes } from '../../shared/pokemon';
 import { findAttack } from '../pokedex/attacks';
 import type { Hit } from '../state/battles';
 import { gameAttacks } from '../state/pick-attacks';
+import { weakNotes } from '../state/weak-attacks';
 import { AttackFacts, attackFacts } from './AttackFacts';
 import styles from './HitList.module.css';
 import { Tip, useTip } from './Tip';
@@ -13,15 +14,18 @@ import { TypeChip } from './TypeChip';
 interface HitChipProps {
   readonly hit: Hit;
   readonly own: boolean;
+  /** What is weak about it, if it is. */
+  readonly weakness: string | undefined;
 }
 
 /** An attack with what it does here, and what else it does for whoever points at it. */
-function HitChip({ hit: { type, name, multiplier }, own }: HitChipProps): JSX.Element {
+function HitChip({ hit: { type, name, multiplier }, own, weakness }: HitChipProps): JSX.Element {
   const { open, handlers } = useTip();
+  const notes = weakness === undefined ? [] : [weakness];
   const attack = gameAttacks.value && name !== null ? findAttack(gameAttacks.value, name) : null;
   return (
     <li
-      aria-description={attack ? `${attackFacts(attack)}. ${attack.about}` : undefined}
+      aria-description={attack ? [`${attackFacts(attack)}.`, attack.about, ...notes].join(' ') : undefined}
       {...(attack ? handlers : {})}
     >
       <TypeChip
@@ -29,10 +33,11 @@ function HitChip({ hit: { type, name, multiplier }, own }: HitChipProps): JSX.El
         outlined={!own}
         text={`${name ?? type.label} ${formatTimes(multiplier)}`}
         untitled={attack !== null}
+        weak={weakness !== undefined}
       />
       {open && attack && (
         <Tip at={open}>
-          <AttackFacts attack={attack} />
+          <AttackFacts attack={attack} notes={notes} />
         </Tip>
       )}
     </li>
@@ -53,8 +58,9 @@ interface HitListProps {
 /** Attacks and how well they work, on one line where there is room. */
 export function HitList({ label, source, hits, rest, none }: HitListProps): JSX.Element {
   const own = pokemonTypes(source);
+  const weak = weakNotes(source);
   const chips = (list: readonly Hit[]): readonly JSX.Element[] =>
-    list.map((hit, index) => <HitChip key={index} hit={hit} own={own.includes(hit.type)} />);
+    list.map((hit, index) => <HitChip key={index} hit={hit} own={own.includes(hit.type)} weakness={hit.name === null ? undefined : weak.get(hit.name)} />);
   return (
     <div class={styles.line}>
       <span class={styles.label}>{label}</span>

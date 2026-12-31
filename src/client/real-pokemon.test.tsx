@@ -411,7 +411,7 @@ describe('suggested teammates', () => {
       fireEvent.pointerEnter(best, { pointerType: 'mouse' });
       const filling = marked();
       expect(filling.length).toBeGreaterThan(0);
-      const plusses = within(screen.getByRole('grid')).getAllByText('+');
+      const plusses = within(screen.getByRole('grid')).getAllByRole('button', { name: /would be by .* \((offensive|defensive|balanced)\)$/ });
       expect(plusses).toHaveLength(filling.length);
       fireEvent.click(best);
       expect(marked()).toEqual([]);
@@ -487,7 +487,7 @@ describe('suggested teammates', () => {
     });
 
     it('lists whoever can add most first, and the best of each first', () => {
-      team.value = [{ type1: 'Nor', type2: null, attacks: [] }, SALAZZLE];
+      team.value = [{ type1: 'Nor', type2: null, attacks: [] }, { type1: 'Fir', type2: null, attacks: [] }];
       render(<TeamPage />);
       openTab();
       const lines = [...list().querySelectorAll<HTMLElement>(':scope > li')].map((line) =>
@@ -699,14 +699,16 @@ describe('suggested teammates', () => {
     expect(within(haunter).queryByTitle(/trading|Only in|Legendary/)).toBeNull();
   });
 
-  it('can start a team, and stops when it is full', () => {
+  it('can start a team, and makes way for replacements when it is full', () => {
     render(<TeamPage />);
     expect(screen.getByRole('list', { name: 'Suggested teammates' })).toBeTruthy();
     cleanup();
     team.value = Array.from({ length: 6 }, () => EMPTY_PICK);
     render(<TeamPage />);
-    expect(screen.getByText(/Your team is full/)).toBeTruthy();
-    expect(screen.getAllByRole<HTMLButtonElement>('button', { name: /^Add .*covers/ }).every(({ disabled }) => disabled)).toBe(true);
+    expect(screen.queryByRole('list', { name: 'Suggested teammates' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Suggested teammates' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Suggested replacements' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Suggested replacements' })).toBeTruthy();
   });
 });
 
@@ -760,6 +762,25 @@ describe('game', () => {
     choose('scarlet-violet');
     expect(members()).toBe(1);
     expect(button('Edit Garchomp')).toBeTruthy();
+  });
+
+  it('evolves a member while editing it, with its attacks', () => {
+    const moveset = [{ type: 'Gro', name: 'Bulldoze' }] as const;
+    team.value = [{ type1: 'Dra', type2: 'Gro', attacks: ['Gro'], moveset, species: 443, name: 'Gible' }];
+    render(<TeamPage />);
+    expect(screen.queryByRole('group', { name: 'Evolve into' })).toBeNull();
+    fireEvent.click(button('Edit Gible'));
+    expect(buttonsIn('Evolve into')).toEqual(['Gabite']);
+    fireEvent.click(button('Gabite'), { detail: 1 });
+    // The second half of a double click.
+    fireEvent.click(button('Garchomp'), { detail: 2 });
+    expect(team.value).toEqual([{ type1: 'Dra', type2: 'Gro', attacks: ['Gro'], moveset, species: 444, name: 'Gabite' }]);
+    expect(button('Done with Gabite')).toBeTruthy();
+    expect(document.activeElement).toBe(button('Garchomp'));
+    fireEvent.click(button('Garchomp'), { detail: 1 });
+    expect(team.value[0]?.species).toBe(445);
+    expect(screen.queryByRole('group', { name: 'Evolve into' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name (optional)' }));
   });
 
   it('suggests nobody from other games of the generation', () => {

@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { suggestExtras, suggestionGoal, suggestionView } from '../state/picks';
+import { isTeamFull, suggestExtras, suggestionGoal, suggestionView } from '../state/picks';
 import { kindOf } from '../suggestion-text';
 import { Help } from './Help';
 
@@ -12,7 +12,14 @@ export function SuggestionHelp(): JSX.Element {
     : 'the best attacks it learns by leveling up';
   return (
     <Help about="suggestions">
-      {forTeammates ? (
+      {forTeammates && isTeamFull.value ? (
+        <>
+          <p>{`Your team is full, so these take someone's place. Each number is how many more ${kind}type combinations your team would cover after the best swap: what the new one adds with ${attacks}, less what only the old one covered.`}</p>
+          <p>Point at one to see the swap in the grid, and in your team what replacing each member would do. Those worth replacing are framed. Point at one beside &quot;Replaces&quot; to see that swap instead, or press it to make it.</p>
+          <p>Choose one, and then who on your team makes way. That one is gone then, with its attacks and name.</p>
+          <p>Faded ones add nothing, or don&apos;t fit the square, level or caught list you&apos;re filtering by.</p>
+        </>
+      ) : forTeammates ? (
         <>
           <p>{`Each number is how many more ${kind}type combinations a Pokémon would cover with ${attacks}. Choose one to add it to your team with those.`}</p>
           <p>Faded ones add nothing, or don't fit the square, level or caught list you're filtering by.</p>

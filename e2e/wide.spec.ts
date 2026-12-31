@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { captureScreen } from './support/screenshots';
 
 /** Fails unless the three run left to right without overlapping, all on screen. */
 async function expectSideBySide(page: Page, columns: readonly Locator[]): Promise<void> {
@@ -43,6 +44,27 @@ for (const width of [1440, 1920]) {
       await expect(more).toBeInViewport();
       await expect(member).toBeInViewport({ ratio: 1 });
       await expect(grid).toBeInViewport({ ratio: 1 });
+    });
+
+    test('shows everything a search finds while adding to the team', async ({ page }, testInfo) => {
+      await page.goto('/team');
+      await page.getByRole('button', { name: 'Add Pokémon' }).click();
+      await page.getByRole('combobox', { name: 'Search by name' }).fill('ar');
+      const list = page.getByRole('listbox');
+      const results = list.getByRole('option');
+      await expect(results).toHaveCount(8);
+      await expect(list).toBeInViewport({ ratio: 1 });
+      await captureScreen(page, testInfo, `team-add-search-${width}`);
+
+      // The second is the lowest window with columns.
+      for (const height of [900, 640]) {
+        await page.setViewportSize({ width, height });
+        await results.first().hover();
+        await page.mouse.wheel(0, 2000);
+        await results.last().hover();
+        await expect(results.last()).toBeInViewport({ ratio: 1 });
+      }
+      await expectPageFits(page);
     });
 
     test('shows who a Pokémon is beside its grid, with its attacks below that', async ({ page }) => {

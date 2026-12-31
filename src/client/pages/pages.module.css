@@ -87,8 +87,12 @@
     scrollbar-width: thin;
   }
 
-  /* Leaves room for the outlines of what is chosen or focused, which scrolling would cut off. */
+  /*
+   * Leaves room for the outlines of what is chosen or focused, which scrolling would cut off. It goes
+   * all the way down, which doesn't show, so that it doesn't cut off what a search finds either.
+   */
   .column:not(.results, .part) {
+    align-self: stretch;
     margin: calc(-1 * var(--space-2));
     padding: var(--space-2);
     max-height: calc(100% + 2 * var(--space-2));

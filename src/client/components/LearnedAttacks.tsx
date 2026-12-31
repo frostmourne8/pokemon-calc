@@ -28,9 +28,9 @@ interface AttackTableProps {
 }
 
 /** What it would change, which is nothing for a status move; null when it can't be chosen. */
-function offerOf(attack: Attack, { offers }: AttackOffers): Offer | null {
+function offerOf(attack: Attack, { offers, offerFor }: AttackOffers): Offer | null {
   if (attack.type === null || !countsByType(attack)) return NOTHING;
-  return offers.get(attack.type) ?? null;
+  return offers.has(attack.type) ? offerFor(attack.type, attack.name) : null;
 }
 
 interface AttackNameProps {
@@ -132,7 +132,11 @@ function AttackTable({ section, ...props }: AttackTableProps): JSX.Element {
 }
 
 /** Every type can be chosen, with nothing to say about it. */
-const NO_OFFERS: AttackOffers = { offers: new Map(AllTypes.map(({ name }) => [name, NOTHING])), full: true };
+const NO_OFFERS: AttackOffers = {
+  offers: new Map(AllTypes.map(({ name }) => [name, NOTHING])),
+  offerFor: () => NOTHING,
+  full: true,
+};
 
 function SeenHelp(): JSX.Element {
   return (
@@ -174,7 +178,8 @@ export function LearnedAttacks({ details, pick, onChange, others, seen = false }
             <p>
               {short
                 ? 'A green number is how many more type combinations your team would cover with it.'
-                : 'A green number is how many good matchups it would add, and a red one how many bad matchups it would fix.'}
+                : 'A green number is how many good matchups it would add, and a red one how many bad matchups it would fix.'}{' '}
+              One that is too weak adds nothing, whatever its type.
             </p>
             <p>
               Once you have chosen all four, take one out to add a status move or an attack of another type.
@@ -204,7 +209,7 @@ export function LearnedAttacks({ details, pick, onChange, others, seen = false }
         >
           <summary>
             {section.title} <span class={styles.count}>{section.attacks.length}</span>
-            {!offers.full && (
+            {(!offers.full || helpful > 0) && (
                 <span class={helpful > 0 ? styles.helpful : `${styles.helpful} ${styles.noHelp}`}>
                   {helpful > 0 ? `${helpful} would help` : 'none help'}
                 </span>

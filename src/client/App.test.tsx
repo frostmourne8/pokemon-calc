@@ -61,12 +61,12 @@ it('applies the cutoffs in the settings on every tab', async () => {
   pokemonPick.value = fire;
   team.value = [fire];
   render(<App />);
-  expect(screen.getByRole('button', { name: 'Grass: good' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Grass: good (balanced)' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   // Fire against Grass is 4×, which 4 still includes.
   fireEvent.click(screen.getByRole('button', { name: 'Raise good cutoff' }));
   fireEvent.click(screen.getByRole('button', { name: 'Raise good cutoff' }));
-  expect(screen.getByRole('button', { name: 'Grass: good' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Grass: good (balanced)' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Raise good cutoff' }));
   expect(screen.getByRole('button', { name: 'Grass: neutral' })).toBeTruthy();
   fireEvent.click(screen.getByRole('link', { name: 'Team' }));

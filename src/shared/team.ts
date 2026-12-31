@@ -1,5 +1,5 @@
 import type { Cutoffs } from './matchups';
-import { isGoodMatchup, matchups } from './matchups';
+import { isGoodMatchup, matchups, weaknessOf } from './matchups';
 import type { Pokemon } from './pokemon';
 import { buildPokemon } from './pokemon';
 import type { Type, TypeChart } from './types';
@@ -42,6 +42,8 @@ export interface PairingCoverage {
   readonly pairing: Pokemon;
   /** Positions in the team of the Pokémon with a good matchup against this enemy. */
   readonly memberIndexes: readonly number[];
+  /** Positions of those that only have a good matchup with an attack that is too weak to use. */
+  readonly weakIndexes: readonly number[];
 }
 
 const pairingsByChart = new Map<TypeChart, readonly Pokemon[]>();
@@ -69,6 +71,7 @@ export function pairingCoverage(
     memberIndexes: team.flatMap((pokemon, index) =>
       isGoodMatchup(pokemon, pairing, cutoffs) ? [index] : [],
     ),
+    weakIndexes: team.flatMap((pokemon, index) => (weaknessOf(pokemon, pairing, cutoffs) ? [index] : [])),
   }));
 }
 

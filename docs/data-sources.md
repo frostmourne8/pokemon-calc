@@ -44,6 +44,9 @@ changed first: both are read by pattern or by byte position, not through an inte
   top of their generation.
 - `data/text/moves.ts` has the descriptions, with older ones nested as `gen4: { … }` in the same way.
   `shortDesc` is used, about 50 characters; `desc` goes into every exception.
+- `basePower` is for one hit. How often an attack hits is read from its description by
+  `src/client/pokedex/hits.ts` ("Hits 2-5 times", "Hits twice", "Each hit can miss"), so check that when the
+  wording changes. Serebii's texts for the Legends games don't say it that way, so those count as one hit.
 - Some names differ from PokéAPI's, such as Vise Grip; see `MOVE_KEYS`.
 
 **Serebii**

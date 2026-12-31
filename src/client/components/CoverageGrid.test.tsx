@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mainGameOf } from '../../shared/games';
+import { withStrengths } from '../../shared/matchups';
 import { parsePokemon as P } from '../../shared/pokemon';
-import { chosenGame, cutoffs, includeDlc, resetPicks } from '../state/picks';
+import { chosenGame, cutoffs, EMPTY_PICK, includeDlc, pairings, previewedMember, resetPicks } from '../state/picks';
 import type { GridMember } from './CoverageGrid';
 import { CoverageGrid } from './CoverageGrid';
 
@@ -11,6 +12,7 @@ beforeEach(() => {
   resetPicks();
   // The longer lists have more to go wrong.
   includeDlc.value = true;
+  previewedMember.value = null;
 });
 afterEach(cleanup);
 
@@ -93,7 +95,7 @@ const countLines = (): readonly string[] =>
 
 it('marks what the highlighted members cover', () => {
   render(<CoverageGrid members={[FIRE, { ...WATER_GROUND, highlighted: true }]} />);
-  expect(squares('Electric: covered by 2. Water/Ground, highlighted')).toHaveLength(1);
+  expect(squares('Electric: covered by 2. Water/Ground, highlighted (defensive)')).toHaveLength(1);
   expect(squares('Grass: covered by 1. Fire')).toHaveLength(1);
   const [common, rare] = countLines().map((line) => Number(/, (\d+) highlighted$/.exec(line)?.[1]));
   expect((common ?? 0) + (rare ?? 0)).toBe(17);
@@ -156,10 +158,31 @@ it('numbers only the squares that more than one member covers', () => {
   expect(squares('Normal: not covered')[0]?.textContent).toBe('');
 });
 
-it('counts every member on a highlighted square, not just the highlighted ones', () => {
+const mark = (name: string | RegExp): string | null | undefined =>
+  squares(name)[0]?.querySelector('svg')?.getAttribute('data-mark');
+
+it('marks what each square leans on when one member is highlighted, but not for more', () => {
+  const highlighted = { ...WATER_GROUND, highlighted: true };
+  render(<CoverageGrid members={[FIRE, WATER_GROUND]} />);
+  expect(document.querySelector('svg')).toBeNull();
+  cleanup();
+  render(<CoverageGrid members={[FIRE, highlighted]} />);
+  expect(mark(/^Electric: .*highlighted \(defensive\)$/)).toBe('defense');
+  expect(mark(/^Fire\/Ground: .*highlighted \(offensive\)$/)).toBe('offense');
+  expect(mark(/^Grass: /)).toBeUndefined();
+  cleanup();
+  render(<CoverageGrid members={[{ ...FIRE, highlighted: true }, highlighted]} />);
+  expect(document.querySelector('svg')).toBeNull();
+  // Then the number is how many cover it.
+  expect(squares('Steel: covered by 1. Fire, 2. Water/Ground, highlighted')[0]?.textContent).toBe('2');
+});
+
+it('marks what the squares that a suggestion fills lean on, and only those', () => {
+  previewedMember.value = { ...EMPTY_PICK, type1: 'Ele' };
   render(<CoverageGrid members={[FIRE, { ...WATER_GROUND, highlighted: true }]} />);
-  const [steel] = squares('Steel: covered by 1. Fire, 2. Water/Ground, highlighted');
-  expect(steel?.textContent).toBe('2');
+  expect(mark('Water/Flying: not covered, but would be by Electric (offensive)')).toBe('offense');
+  expect(mark('Flying: not covered, but would be by Electric (balanced)')).toBe('balanced');
+  expect(mark(/^Electric: covered by .*highlighted$/)).toBeUndefined();
 });
 
 it('tells common combinations from rare ones', () => {
@@ -186,6 +209,42 @@ it('marks what a swap would gain and lose', () => {
   render(<CoverageGrid members={[FIRE, WATER_GROUND]} swap={{ out: 0, into: { label: 'Bolt', pokemon: P('Ele') } }} />);
   // Fire alone is good against Grass, and Electric against Flying.
   expect(squares('Grass: covered by 1. Fire, but not after the swap')[0]?.textContent).toBe('−');
-  expect(squares('Flying: not covered, but would be by Bolt')[0]?.textContent).toBe('+');
+  expect(mark('Flying: not covered, but would be by Bolt (balanced)')).toBe('balanced');
   expect(squares('Rock: covered by 2. Water/Ground')).toHaveLength(1);
+});
+
+describe('an attack that is too weak', () => {
+  const golett = (mudSlap: number, highlighted = false): GridMember => ({
+    label: 'Golett',
+    pokemon: withStrengths(
+      P('Gro[Gro,Wat]'),
+      { Gro: { name: 'Mud-Slap', strength: mudSlap }, Wat: { name: 'Surf', strength: 90 } },
+      pairings.value,
+    ),
+    highlighted,
+  });
+  const coveredCount = (): number => Number(/^Covers (\d+)/.exec(screen.getByText(/^Covers/).textContent)?.[1]);
+
+  it('covers a square only weakly, which is not counted, and says why', () => {
+    render(<CoverageGrid members={[golett(100)]} />);
+    const strong = coveredCount();
+    expect(squares(/^Poison: covered by Golett$/)).toHaveLength(1);
+    cleanup();
+    render(<CoverageGrid members={[golett(3)]} />);
+    expect(coveredCount()).toBeLessThan(strong);
+    expect(screen.getByText(/^Covers \d+ of 151 type combinations, and \d+ weakly\.$/)).toBeTruthy();
+    const [poison] = squares('Poison: weakly covered by Golett');
+    if (poison) fireEvent.click(poison);
+    expect(screen.getByText("Weak: Golett's Mud-Slap is 3×, but Surf does more")).toBeTruthy();
+  });
+
+  it('leaves the square to anyone who covers it well', () => {
+    render(<CoverageGrid members={[golett(3), { ...golett(100), label: 'Diglett' }]} />);
+    expect(squares('Poison: covered by Diglett')).toHaveLength(1);
+    cleanup();
+    render(
+      <CoverageGrid members={[golett(3)]} swap={{ out: -1, into: { label: 'Diglett', pokemon: golett(100).pokemon } }} />,
+    );
+    expect(mark(/^Poison: only weakly covered, but would be by Diglett \(/)).toBeTruthy();
+  });
 });

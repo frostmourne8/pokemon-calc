@@ -1,7 +1,9 @@
+import type { AttackStrengths, KnownAttack } from '../../shared/pokemon';
 import { MAX_ATTACKS } from '../../shared/pokemon';
 import type { TypeName } from '../../shared/types';
 import type { Attack, AttackDetails, Learned } from '../pokedex/attacks';
 import { isMachine } from '../pokedex/attacks';
+import { averageHits } from '../pokedex/hits';
 import { faintsUser, takesTwoTurns } from '../pokedex/move-costs';
 import { isUntyped } from '../pokedex/untyped-moves';
 import type { CountedMove, Move } from './moveset';
@@ -50,16 +52,52 @@ interface Usable {
   readonly name: string;
   /** See `strengthOf`. */
   readonly strength: number;
+  /** See `knownStrength`. */
+  readonly known: number | null;
   /** Whether it can be there to start with. */
   readonly ready: boolean;
   readonly beyond: boolean;
 }
 
-/** Its power for each turn it takes, with the stat that it goes by. */
-export function strengthOf({ name, kind, power }: Attack, { stats }: AttackDetails): number {
+/** Its power for each turn it takes, with all of its hits, and the stat that it goes by. */
+export function strengthOf({ name, kind, power, about }: Attack, { stats }: AttackDetails): number {
   const labels = kind === 'physical' ? ['Attack'] : ['Sp. Atk', 'Special'];
   const stat = stats.find(({ label }) => labels.includes(label))?.value ?? 1;
-  return ((power ?? 0) / (takesTwoTurns(name) ? 2 : 1)) * stat;
+  return (((power ?? 0) * averageHits(about)) / (takesTwoTurns(name) ? 2 : 1)) * stat;
+}
+
+/** To compare it with others. Null when its power varies; fainting for it is worth as little as can be. */
+export function knownStrength(attack: Attack, details: AttackDetails): number | null {
+  if (attack.power === null) return null;
+  return faintsUser(attack.name) ? 0 : strengthOf(attack, details);
+}
+
+interface Compared extends Omit<KnownAttack, 'strength'> {
+  readonly type: TypeName;
+  readonly strength: number | null;
+}
+
+/** The strongest of each type, without the types where that isn't known. */
+function strongestByType(attacks: readonly Compared[]): AttackStrengths {
+  const strengths: Partial<Record<TypeName, KnownAttack>> = {};
+  const unknown = new Set(attacks.filter(({ strength }) => strength === null).map(({ type }) => type));
+  for (const { type, name, strength } of attacks) {
+    if (strength === null || unknown.has(type)) continue;
+    if (strength > (strengths[type]?.strength ?? -1)) strengths[type] = { name, strength };
+  }
+  return strengths;
+}
+
+/** How strong the attacks are that it has. */
+export function strengthsOf({ moveset = [] }: Pick, details: AttackDetails): AttackStrengths {
+  const known = new Map(details.sections.flatMap(({ attacks }) => attacks.map(({ attack }) => [attack.name, attack])));
+  return strongestByType(
+    moveset.flatMap(({ type, name, uncounted }): readonly Compared[] => {
+      if (uncounted) return [];
+      const attack = name === null ? undefined : known.get(name);
+      return [{ type, name: name ?? '', strength: attack ? knownStrength(attack, details) : null }];
+    }),
+  );
 }
 
 /** Each way to have an attack that counts, soonest first. */
@@ -79,6 +117,7 @@ function usableAttacks(pick: Pick, details: AttackDetails, taught: Taught = byDe
           type,
           name,
           strength: faintsUser(name) ? strength - Number.MAX_SAFE_INTEGER : strength,
+          known: knownStrength(attack, details),
           ready: isReady(learned),
           beyond: isBeyond(learned.level),
         },
@@ -153,6 +192,15 @@ export function realAttacks(pick: Pick, details: AttackDetails, taught: Taught =
 /** The types of the attacks that it can have to start with, in the order that it learns them. */
 export function typesAtStart(pick: Pick, details: AttackDetails, taught: Taught): readonly TypeName[] {
   return [...new Set(usableAttacks(pick, details, taught).flatMap(({ type, ready }) => (ready ? [type] : [])))];
+}
+
+/** How strong the attacks are that it would have of each type: the strongest it can have to start with. */
+export function strengthsAtStart(pick: Pick, details: AttackDetails, taught: Taught): AttackStrengths {
+  const best = new Map<TypeName, Usable>();
+  for (const move of usableAttacks(pick, details, taught)) {
+    if (move.ready && move.strength > (best.get(move.type)?.strength ?? -Infinity)) best.set(move.type, move);
+  }
+  return strongestByType([...best.values()].map(({ type, name, known }) => ({ type, name, strength: known })));
 }
 
 /** The first way that it can learn an attack, such as `Lv. 20`; null for none. */

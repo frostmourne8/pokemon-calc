@@ -181,7 +181,7 @@ test('pointing at suggestions changes the counts and moves nothing', async ({ pa
   const add = page.getByRole('list', { name: 'Suggested teammates' }).getByRole('button', { name: /^Add / });
   const preview = page.getByRole('list', { name: 'Team members' }).getByText('→');
   await add.first().scrollIntoViewIfNeeded();
-  const filling = page.getByRole('grid').getByText('+', { exact: true });
+  const filling = page.getByRole('grid').getByRole('button', { name: /but would be by/ });
   let previews = 0;
   for (let index = 0; index < 5; index += 1) {
     await expectNothingMoves(page, `suggestion ${index}`, () => add.nth(index).hover());
@@ -192,6 +192,56 @@ test('pointing at suggestions changes the counts and moves nothing', async ({ pa
   await page.mouse.move(0, 0);
   await expect(preview).toHaveCount(0);
   await expect(filling).toHaveCount(0);
+});
+
+test('trying out a replacement moves nothing, and asks who makes way', async ({ page }, { project }) => {
+  await buildTeam(page, [...TEAM, ['Ghost'], ['Normal']]);
+  const newcomers = page.getByRole('list', { name: 'Suggested replacements' }).getByRole('button', { name: /^Swap in / });
+  const first = newcomers.and(page.locator(':enabled')).first();
+  await first.scrollIntoViewIfNeeded();
+  const label = (await first.getAttribute('aria-label')) ?? '';
+  const name = /^Swap in ([^,]+)/.exec(label)?.[1] ?? '';
+  if (project.name !== 'phone') {
+    await expectNothingMoves(page, 'pointing', () => first.hover());
+    await expect(page.getByRole('grid').getByRole('button', { name: /but would be by/ })).not.toHaveCount(0);
+  }
+  const under = page.getByRole('list', { name: /^Who .+ could replace$/ }).first().getByRole('button');
+  await expectNothingMoves(page, 'asking about one under it', () => under.first().click());
+  // The button that was pressed is gone, which mustn't end the preview.
+  await expect(page.getByRole('grid').getByRole('button', { name: /but would be by/ })).not.toHaveCount(0);
+  const cancel = page.getByRole('button', { name: /^Keep / });
+  await expectNothingMoves(page, 'saying no', () => cancel.click());
+  await expect(cancel).toHaveCount(0);
+  await first.click();
+  // Wherever the list was, what to do next is in view.
+  await expect(page.getByText(`Who makes way for ${name}?`)).toBeInViewport();
+  const leavers = page.getByRole('button', { name: /^Replace .+ with / });
+  const best = page.locator('[data-choice]:focus');
+  await expect(best).toBeInViewport({ ratio: 1 });
+  // Not under the question, either.
+  const question = await page.getByRole('button', { name: 'Cancel' }).boundingBox();
+  const { y = 0 } = (await best.boundingBox()) ?? {};
+  expect(y).toBeGreaterThanOrEqual((question?.y ?? 0) + (question?.height ?? 0));
+  await page.keyboard.press('Escape');
+  await expect(leavers).toHaveCount(0);
+  await expect(first).toBeInViewport();
+  await first.click();
+  await leavers.first().click();
+  await expect(page.getByText(/^Replaced .+ with .+\.$/)).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Team members' }).getByRole('heading', { name })).toBeVisible();
+});
+
+test('pointing at members highlights what they cover and moves nothing', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'Touch screens have no pointer to hover with');
+  await buildTeam(page, TEAM);
+  const members = page.getByRole('list', { name: 'Team members' }).getByRole('button', { name: /^Highlight / });
+  const highlighted = page.getByRole('grid').getByRole('button', { name: /, highlighted/ });
+  for (const [index, member] of (await members.all()).entries()) {
+    await expectNothingMoves(page, `member ${index}`, () => member.hover());
+    await expect(highlighted).not.toHaveCount(0);
+  }
+  await page.mouse.move(0, 0);
+  await expect(highlighted).toHaveCount(0);
 });
 
 test('changing tab leaves the tab names where they are', async ({ page }) => {

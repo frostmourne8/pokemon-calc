@@ -27,7 +27,7 @@ it('asks for a Pokémon before showing results', () => {
 const good = (): number =>
   new Set(
     screen
-      .queryAllByRole('button', { name: /: (very )?good$/ })
+      .queryAllByRole('button', { name: /: (very )?good \(/ })
       .map((square) => (square.getAttribute('aria-label') ?? '').split(':')[0]?.split('/').toSorted().join('/')),
   ).size;
 const inGroup = (group: string, name: string | RegExp): HTMLElement =>
@@ -118,7 +118,7 @@ describe('common matchups', () => {
   it('are all of the good and bad ones in the grid, pairs too', () => {
     pokemonPick.value = { type1: 'Gra', type2: null, attacks: [] };
     render(<PokemonPage />);
-    expect(inList('Good against')).toEqual(commonSquares(/: (very )?good$/));
+    expect(inList('Good against')).toEqual(commonSquares(/: (very )?good \(/));
     expect(inList('Bad against')).toEqual(commonSquares(/: (very )?bad$/));
     expect(inList('Good against').some((name) => name.includes('/'))).toBe(true);
     expect(inList('Bad against').some((name) => name.includes('/'))).toBe(true);
@@ -132,7 +132,7 @@ describe('common matchups', () => {
       chosenMaxLevel.value = 12;
     });
     expect(inList('Good against').length).toBeLessThan(before);
-    expect(inList('Good against')).toEqual(commonSquares(/: (very )?good$/));
+    expect(inList('Good against')).toEqual(commonSquares(/: (very )?good \(/));
   });
 
   it('choose their square in the grid', () => {
@@ -142,8 +142,8 @@ describe('common matchups', () => {
     fireEvent.click(pill);
     expect(pill.getAttribute('aria-pressed')).toBe('true');
     const grid = within(screen.getByRole('grid'));
-    expect(grid.getByRole('button', { name: 'Grass: good' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(grid.getByRole('button', { name: 'Grass: good' }));
+    expect(grid.getByRole('button', { name: 'Grass: good (balanced)' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(grid.getByRole('button', { name: 'Grass: good (balanced)' }));
     expect(pill.getAttribute('aria-pressed')).toBe('false');
   });
 });
@@ -160,7 +160,7 @@ it('grades the grid with the same cutoffs as the lists, as they change', () => {
   render(<PokemonPage />);
   const grid = within(screen.getByRole('region', { name: 'Coverage' }));
   expect(listed('Good against')).toContain('Grass');
-  expect(grid.getByRole('button', { name: 'Grass: good' })).toBeTruthy();
+  expect(grid.getByRole('button', { name: 'Grass: good (balanced)' })).toBeTruthy();
   setCutoffs(4.5, 0.5);
   expect(screen.queryByRole('list', { name: 'Good against' })?.textContent ?? '').not.toContain('Grass');
   expect(grid.getByRole('button', { name: 'Grass: neutral' })).toBeTruthy();

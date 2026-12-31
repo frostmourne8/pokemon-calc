@@ -1,16 +1,25 @@
-import type { Cutoffs, Ratio } from './matchups';
-import { isBad, isGood, matchupAgainst } from './matchups';
+import type { Cutoffs, Lean, Ratio, Weakness } from './matchups';
+import { isBad, isGood, leanOf, matchupAgainst, weaknessOf } from './matchups';
 import type { Pokemon } from './pokemon';
 import { pairingsIn } from './team';
 import { chartOf } from './types';
 
-export type Grade = 'very-good' | 'good' | 'neutral' | 'bad' | 'very-bad';
+/** Weak: good only for an attack that is too weak to use. */
+export type Grade = 'very-good' | 'good' | 'weak' | 'neutral' | 'bad' | 'very-bad';
 
 export interface PairingGrade {
   /** A Pokémon of one or two types that attacks with those types. */
   readonly pairing: Pokemon;
   readonly ratio: Ratio;
   readonly grade: Grade;
+  /** Only for the grade "weak". */
+  readonly weakness: Weakness | null;
+  /** Only for the good grades. */
+  readonly lean: Lean | null;
+}
+
+export function isGoodGrade(grade: Grade): boolean {
+  return grade === 'good' || grade === 'very-good';
 }
 
 /**
@@ -38,6 +47,8 @@ export function pairingGrades(
 ): readonly PairingGrade[] {
   return pairings.map((pairing) => {
     const ratio = matchupAgainst(pokemon, pairing);
-    return { pairing, ratio, grade: gradeOf(ratio, cutoffs) };
+    const weakness = weaknessOf(pokemon, pairing, cutoffs);
+    const grade = weakness ? 'weak' : gradeOf(ratio, cutoffs);
+    return { pairing, ratio, grade, weakness, lean: isGoodGrade(grade) ? leanOf(pokemon, pairing) : null };
   });
 }

@@ -2,6 +2,7 @@ import type { JSX } from 'preact';
 import type { Type } from '../../shared/types';
 import { TYPE_COLORS, typeStyle } from '../type-colors';
 import styles from './TypeChip.module.css';
+import { WeakMark } from './WeakMark';
 
 interface TypeChipProps {
   readonly type: Type;
@@ -11,9 +12,11 @@ interface TypeChipProps {
   readonly text?: string;
   /** The type is said some other way. */
   readonly untitled?: boolean;
+  /** Marks an attack that is weak: see `withStrengths`. */
+  readonly weak?: boolean;
 }
 
-export function TypeChip({ type, outlined = false, text, untitled = false }: TypeChipProps): JSX.Element {
+export function TypeChip({ type, outlined = false, text, untitled = false, weak = false }: TypeChipProps): JSX.Element {
   return (
     <span
       title={text === undefined || untitled ? undefined : type.label}
@@ -23,6 +26,7 @@ export function TypeChip({ type, outlined = false, text, untitled = false }: Typ
       }
     >
       {text ?? type.label}
+      {weak && <WeakMark />}
     </span>
   );
 }

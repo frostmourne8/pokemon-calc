@@ -49,7 +49,7 @@ it('explains team coverage only when asked', () => {
 it('explains the parts of a battle only when asked', () => {
   team.value = [GARCHOMP];
   render(<BattlePage />);
-  expect(ask('About who to send out')).toMatch(/Best first.*only then by power.*could have learned/);
+  expect(ask('About who to send out')).toMatch(/Best first.*most damage comes first.*could have learned/);
   expect(ask('About attacks it has used')).toContain('attacks of its own types');
 });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CUTOFFS, isGoodMatchup } from './matchups';
 import type { Pokemon } from './pokemon';
 import { buildPokemon } from './pokemon';
-import { gapFinder, moreAttacks } from './suggestions';
+import { gapFinder, gapFinders, moreAttacks } from './suggestions';
 import { AllPairings, pairingCoverage } from './team';
 import { names } from './test-support';
 import type { Type } from './types';
@@ -13,6 +13,19 @@ const types = (...list: readonly string[]): readonly Type[] => list.map(toType);
 const LOW_CUTOFFS = { upper: 1.5, lower: 0.5 };
 
 describe('gapFinder', () => {
+  it('finds the same for several lists at once as for each alone', () => {
+    const lists = [AllPairings.slice(0, 60), AllPairings.slice(40), []];
+    const strengths = Object.fromEntries(AllTypes.map(({ name }, i) => [name, { name, strength: 20 + ((i * 37) % 90) }]));
+    for (const known of [undefined, { strengths, fillers: types('Nor', 'Fir', 'Wat', 'Dar', 'Ice', 'Gro') }]) {
+      const learnable = types('Nor', 'Fir', 'Wat', 'Dar', 'Ice', 'Gro');
+      const together = gapFinders(lists, LOW_CUTOFFS, { pairings: AllPairings })(types('Wat', 'Dar'), learnable, [], known);
+      const alone = lists.map((gaps) =>
+        gapFinder(gaps, LOW_CUTOFFS, { pairings: AllPairings })(types('Wat', 'Dar'), learnable, [], known),
+      );
+      expect(together.map(({ filled }) => filled)).toEqual(alone.map(({ filled }) => filled));
+    }
+  });
+
   it('picks the attacks that turn the most gaps good', () => {
     const gaps = [
       buildPokemon(toType('Gra'), toType('Ste'), []),

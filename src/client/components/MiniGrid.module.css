@@ -24,6 +24,10 @@
   stroke-width: 0.1;
 }
 
+.mini [data-kind='weak'] {
+  fill: color-mix(in srgb, var(--covered) 50%, var(--surface));
+}
+
 .mini [data-kind='covered'] {
   fill: var(--covered);
 }
@@ -34,6 +38,10 @@
 
 .mini :is([data-kind='highlighted'], [data-kind='filling']) {
   fill: var(--accent);
+}
+
+.mini [data-kind='losing'] {
+  fill: var(--bad);
 }
 
 @media (min-width: 56rem) {

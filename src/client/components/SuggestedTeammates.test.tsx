@@ -208,12 +208,6 @@ it('explains itself only when asked', () => {
   expect(about()?.textContent).toContain('Attacks you chose stay');
 });
 
-it('still says when the team is full', () => {
-  team.value = Array.from({ length: 6 }, () => ({ type1: 'Fir' as const, type2: null, attacks: [] }));
-  render(<Suggestions />);
-  expect(screen.getByText(/^Your team is full/)).toBeTruthy();
-});
-
 it('heads the list with what it is sorted by, or the square it is narrowed to', async () => {
   play('scarlet-violet');
   team.value = [];

@@ -35,6 +35,20 @@
   .tab {
     font-size: 0.875rem;
   }
+
+  .tabs.longer .tab {
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 24rem) {
+  .tabs.longer {
+    gap: var(--space-2);
+  }
+
+  .tabs.longer .tab {
+    font-size: 0.75rem;
+  }
 }
 
 /* What to go by, and under that what is checked off. */
@@ -247,6 +261,11 @@
   font-size: 0.8125rem;
 }
 
+/* Pictures without words before them have no line of text to go by. */
+.detail:has(> .value > :is(ul, .question):first-child .loser) {
+  align-items: center;
+}
+
 .label,
 .value {
   min-height: 1.5rem;
@@ -280,6 +299,37 @@
   color: var(--text);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.detail .leaver {
+  padding: 0 var(--space-2) 0 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.detail .leaver:hover,
+.asked {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* As high as the pictures. */
+.question {
+  display: flex;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+.detail .question button {
+  padding-block: 0.125rem;
+  line-height: 1.5rem;
+}
+
+.detail .confirm {
+  background: var(--accent);
+  color: var(--surface);
 }
 
 .loser img {

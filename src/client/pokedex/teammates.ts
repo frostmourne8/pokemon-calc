@@ -1,10 +1,10 @@
 import type { Game } from '../../shared/games';
 import type { Cutoffs } from '../../shared/matchups';
-import { isGoodMatchup } from '../../shared/matchups';
-import type { Pokemon } from '../../shared/pokemon';
+import { isGoodMatchup, withStrengths } from '../../shared/matchups';
+import type { AttackStrengths, Pokemon } from '../../shared/pokemon';
 import { MAX_ATTACKS, pokemonTypes } from '../../shared/pokemon';
 import type { AttackUpgrade, GapFill, GapPriorities } from '../../shared/suggestions';
-import { gapFinder, moreAttacks } from '../../shared/suggestions';
+import { gapFinder, gapFinders, moreAttacks } from '../../shared/suggestions';
 import { pairingCoverage } from '../../shared/team';
 import type { Type, TypeName } from '../../shared/types';
 import { chartFor } from '../../shared/types';
@@ -19,6 +19,8 @@ export interface Suggestion extends GapFill {
   /** As it would join the team, with the attacks that the numbers count. */
   readonly pick: Pick;
   readonly types: readonly Type[];
+  /** How strong its attacks are; null when that isn't known. */
+  readonly strengths: AttackStrengths | null;
   /** Whether it covers more of the kind being filled. */
   readonly adds: boolean;
   /** Whether the user can use it, going by the `Limits`. */
@@ -58,6 +60,8 @@ export interface ScoredMember {
   readonly pokemon: Pokemon;
   /** The attacks chosen for it besides its own types. */
   readonly extras: readonly Type[];
+  /** How strong the attacks are that it could learn; missing when that isn't known. */
+  readonly toLearn?: AttackStrengths | undefined;
 }
 
 export interface SuggestOptions {
@@ -75,6 +79,8 @@ export interface SuggestOptions {
 export interface AttackSource {
   /** Every type of attack that it can have. */
   readonly typesFor: (entry: DexEntry) => readonly TypeName[];
+  /** How strong those are, or null when that isn't known. */
+  readonly strengthsFor: (entry: DexEntry) => AttackStrengths | null;
   /** The Pokémon with attacks of these types, and others in the slots that they leave. */
   readonly toPick: (entry: DexEntry, types: readonly TypeName[]) => Pick;
 }
@@ -121,8 +127,13 @@ function addsAny(fill: GapFill, goal: SuggestionGoal): boolean {
   return (goal === 'common' ? fill.common : fill.filled) > 0;
 }
 
-function prioritiesFor({ game, goal, maxLevel, required }: SuggestOptions): GapPriorities {
-  return { common: commonPairings(game, maxLevel), commonFirst: goal === 'common', required };
+function prioritiesFor({ game, goal, maxLevel, required }: SuggestOptions): GapPriorities & { readonly pairings: readonly Pokemon[] } {
+  return {
+    common: commonPairings(game, maxLevel),
+    commonFirst: goal === 'common',
+    required,
+    pairings: pairingsFor(game, maxLevel),
+  };
 }
 
 function gapsIn({ members, cutoffs, game, maxLevel }: SuggestOptions): readonly Pokemon[] {
@@ -145,18 +156,28 @@ function typeFinder({ game }: SuggestOptions): (names: readonly TypeName[]) => r
 /** Works out what Pokémon would add with the best attacks for it that they can have. */
 export function suggester(
   options: SuggestOptions,
-  { typesFor, toPick }: AttackSource,
+  { typesFor, strengthsFor, toPick }: AttackSource,
   limits: Limits = NO_LIMITS,
 ): (entry: DexEntry) => Suggestion {
   const toTypes = typeFinder(options);
   const fillGaps = gapFinder(gapsIn(options), options.cutoffs, prioritiesFor(options));
   return (entry) => {
     const types = toTypes(entry.types);
-    const fill = fillGaps(types, toTypes(typesFor(entry)));
+    const strengths = strengthsFor(entry);
+    const learnable = toTypes(typesFor(entry));
+    // It joins with something in every slot, which can't be left out of the numbers.
+    const fill = fillGaps(types, learnable, [], strengths ? { strengths, fillers: learnable } : undefined);
     const pick = toPick(entry, fill.attacks.map(({ name }) => name));
     const available = isCaught(entry, limits) && isInLevel(entry, limits);
-    return { entry, pick, types, adds: addsAny(fill, options.goal), available, ...fill, attacks: toTypes(pick.attacks) };
+    return { entry, pick, types, strengths, adds: addsAny(fill, options.goal), available, ...fill, attacks: toTypes(pick.attacks) };
   };
+}
+
+/** With the attacks that it would join with. */
+function asPokemon({ types: [type1, type2], attacks, strengths }: Suggestion, pairings: readonly Pokemon[]): Pokemon | null {
+  if (!type1) return null;
+  const plain: Pokemon = { type1, ...(type2 && { type2 }), attacks };
+  return strengths ? withStrengths(plain, strengths, pairings) : plain;
 }
 
 /** Real Pokémon that would cover the most of what the team doesn't, each with the best attacks for it that it can have. */
@@ -173,13 +194,9 @@ export function suggestTeammates(
 
   const common = commonPairings(game, maxLevel);
   const commonGaps = byLines(gaps.filter((gap) => common.has(gap)), game, maxLevel);
-  const coveredBy = (
-    { types: [type1, type2], attacks }: Suggestion,
-    enemies: readonly Pokemon[],
-  ): readonly Pokemon[] => {
-    if (!type1) return [];
-    const pokemon: Pokemon = { type1, ...(type2 && { type2 }), attacks };
-    return enemies.filter((enemy) => isGoodMatchup(pokemon, enemy, cutoffs));
+  const coveredBy = (suggestion: Suggestion, enemies: readonly Pokemon[]): readonly Pokemon[] => {
+    const pokemon = asPokemon(suggestion, pairings);
+    return pokemon ? enemies.filter((enemy) => isGoodMatchup(pokemon, enemy, cutoffs)) : [];
   };
   const coverage = pairingCoverage(members.map(({ pokemon }) => pokemon), cutoffs, pairings);
   const uniqueTo = members.map(({ index }, i) => ({
@@ -217,23 +234,148 @@ export function suggestTeammates(
   };
 }
 
+/** Someone to take a member's place. Its own counts, attacks and pick are for the best place it could take. */
+export interface Replacement extends Suggestion {
+  /** For each place in the team, what the team would gain by it in all, less what it would lose. */
+  readonly swaps: readonly GapFill[];
+  /** The places where that does the team good, best first. */
+  readonly good: readonly number[];
+}
+
+export interface SwapSide {
+  readonly count: number;
+  /** The common ones, most widespread first. */
+  readonly commons: readonly Pokemon[];
+}
+
+/** A whole evolution line, of which at least the best would do more for the team than some member does. */
+/** What the net count of a swap is made of. */
+export interface SwapFacts {
+  /** The types of the attacks that it would have. */
+  readonly attacks: readonly Type[];
+  /** How many combinations it covers, whoever else does. */
+  readonly covers: number;
+  /** What the team would cover after the swap that it doesn't now, and the other way round. */
+  readonly gains: SwapSide;
+  readonly loses: SwapSide;
+}
+
+/** The facts are about the best of the line, in the place where it does the most. */
+export interface ReplacementLine extends SwapFacts {
+  readonly members: readonly Replacement[];
+  readonly best: Replacement;
+  /** The same for the best of the line in another place, where its attacks can differ. */
+  readonly factsFor: (place: number) => SwapFacts;
+}
+
+/**
+ * Real Pokémon that would make the team cover more by taking someone's place, best first. A member that can't be
+ * scored covers nothing, so nothing is lost with it.
+ */
+export function suggestReplacements(
+  options: SuggestOptions,
+  source: AttackSource,
+  limits: Limits,
+  /** How many are on the team, with those that can't be scored. */
+  size: number,
+  /** Evolution lines to leave out, because they are on the team already. */
+  families: ReadonlySet<number>,
+): Suggestions<ReplacementLine> {
+  const { members, cutoffs, game, goal, maxLevel } = options;
+  const pairings = pairingsFor(game, maxLevel);
+  const common = commonPairings(game, maxLevel);
+  const compare = byGoal(goal);
+  const toTypes = typeFinder(options);
+  const coverage = pairingCoverage(members.map(({ pokemon }) => pokemon), cutoffs, pairings);
+  const gaps = coverage.filter(({ memberIndexes }) => memberIndexes.length === 0).map(({ pairing }) => pairing);
+  const places = Array.from({ length: size }, (_, index) => {
+    const scored = members.findIndex((member) => member.index === index);
+    const unique = coverage
+      .filter(({ memberIndexes }) => memberIndexes.length === 1 && memberIndexes[0] === scored)
+      .map(({ pairing }) => pairing);
+    return { unique, uniqueCommon: unique.filter((pairing) => common.has(pairing)).length };
+  });
+  // Without the member, what only it covers is open too.
+  const fillGaps = gapFinders(places.map(({ unique }) => [...gaps, ...unique]), cutoffs, prioritiesFor(options));
+
+  function toReplacement(entry: DexEntry): readonly Replacement[] {
+    const types = toTypes(entry.types);
+    const strengths = source.strengthsFor(entry);
+    const learnable = toTypes(source.typesFor(entry));
+    const swaps = fillGaps(types, learnable, [], strengths ? { strengths, fillers: learnable } : undefined).map(
+      (fill, place) => ({
+        ...fill,
+        filled: fill.filled - (places[place]?.unique.length ?? 0),
+        common: fill.common - (places[place]?.uniqueCommon ?? 0),
+      }),
+    );
+    const ranked = swaps.map((fill, place) => ({ fill, place })).sort((a, b) => compare(a.fill, b.fill));
+    const [best] = ranked;
+    if (!best) return [];
+    const good = ranked.filter(({ fill }) => fill.coversRequired && addsAny(fill, goal)).map(({ place }) => place);
+    const pick = source.toPick(entry, best.fill.attacks.map(({ name }) => name));
+    const available = isCaught(entry, limits) && isInLevel(entry, limits);
+    const adds = addsAny(best.fill, goal);
+    return [{ ...best.fill, entry, pick, types, strengths, attacks: toTypes(pick.attacks), adds, available, swaps, good }];
+  }
+
+  const covering = inFamilies(pokedexFor(game))
+    .filter(([first]) => first && !families.has(first.family))
+    .flatMap((entries) => {
+      const replacements = entries.flatMap(toReplacement);
+      const [best] = replacements
+        .filter(({ available }) => available)
+        .sort((a, b) => compare(a, b) || b.entry.stage - a.entry.stage);
+      return best?.coversRequired ? [{ members: replacements, best }] : [];
+    });
+
+  function toSide(list: readonly Pokemon[]): SwapSide {
+    return { count: list.length, commons: byLines(list.filter((pairing) => common.has(pairing)), game, maxLevel) };
+  }
+  return {
+    gapCount: countGaps(gaps, options),
+    canCover: covering.length > 0,
+    lines: covering
+      .filter(({ best }) => best.good.length > 0)
+      .sort((a, b) => compare(a.best, b.best))
+      .slice(0, MAX_FAMILIES)
+      .map((line) => {
+        const { best } = line;
+        const factsFor = (place: number): SwapFacts => {
+          const names = best.swaps[place]?.attacks.map(({ name }) => name) ?? [];
+          const attacks = toTypes(source.toPick(best.entry, names).attacks);
+          const pokemon = asPokemon({ ...best, attacks }, pairings);
+          const covers = (enemy: Pokemon): boolean => pokemon !== null && isGoodMatchup(pokemon, enemy, cutoffs);
+          const unique = places[place]?.unique ?? [];
+          return {
+            attacks,
+            covers: pairings.filter(covers).length,
+            gains: toSide(gaps.filter(covers)),
+            loses: toSide(unique.filter((enemy) => !covers(enemy))),
+          };
+        };
+        return { ...line, ...factsFor(best.good[0] ?? -1), factsFor };
+      }),
+  };
+}
+
 /** Attacks that would make those on the team cover more. Attacks chosen for them stay. */
 export function suggestAttacks(options: SuggestOptions): Suggestions<AttackLine> {
-  const { members, cutoffs, game, goal, maxLevel } = options;
+  const { members, cutoffs, game, goal } = options;
   const compare = byGoal(goal);
   const { types: allTypes } = chartFor(game.generation);
   const team = members.map(({ pokemon }) => pokemon);
-  const shared = { pairings: pairingsFor(game, maxLevel), cutoffs, ...prioritiesFor(options) };
+  const shared = { cutoffs, ...prioritiesFor(options) };
 
-  const covering = members.flatMap(({ index, pokemon, extras }, i): readonly AttackLine[] => {
+  const covering = members.flatMap(({ index, pokemon, extras, toLearn }, i): readonly AttackLine[] => {
     if (extras.length >= MAX_ATTACKS) return [];
     const choices = pokemon.learnable ?? allTypes;
     const ownTypes = choices.filter((type) => pokemonTypes(pokemon).includes(type));
     const singles = choices
       .filter((type) => !pokemon.attacks.includes(type))
       // If an own type has to make way for it, that is the one that matters less.
-      .map((type) => moreAttacks(team, i, { ...shared, extras: [...extras, type], choices: ownTypes }));
-    const best = moreAttacks(team, i, { ...shared, extras, choices });
+      .map((type) => moreAttacks(team, i, { ...shared, strengths: toLearn, extras: [...extras, type], choices: ownTypes }));
+    const best = moreAttacks(team, i, { ...shared, strengths: toLearn, extras, choices });
     const offers = [...(best.added.length > 1 ? [best] : []), ...singles]
       .filter(({ coversRequired }) => coversRequired)
       .sort(compare);

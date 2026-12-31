@@ -1,10 +1,11 @@
 import { beforeEach, expect, it } from 'vitest';
-import { DEFAULT_GAME } from '../../shared/games';
+import type { TypeName } from '../../shared/types';
+import { DEFAULT_GAME, findGame } from '../../shared/games';
 import { loadAttacks } from '../pokedex/attacks';
 import { battleRows, opponentOf } from './battles';
 import type { BattleRow, Hit } from './battles';
 import type { Pick, TeamMember } from './picks';
-import { chosenMaxLevel, EMPTY_PICK, resetPicks, team, withMoveset } from './picks';
+import { chosenGame, chosenMaxLevel, EMPTY_PICK, resetPicks, team, withMoveset } from './picks';
 
 const GARCHOMP: TeamMember = withMoveset({ type1: 'Dra', type2: 'Gro', attacks: [], species: 445 }, [
   { type: 'Dar', name: 'Crunch' },
@@ -16,6 +17,7 @@ const GYARADOS: Pick = { type1: 'Wat', type2: 'Fly', attacks: [], species: 130 }
 
 beforeEach(async () => {
   await loadAttacks(DEFAULT_GAME);
+  await loadAttacks(findGame('sword-shield') ?? DEFAULT_GAME);
   resetPicks();
 });
 
@@ -34,6 +36,18 @@ it('ranks the team, leaving out those without a type', () => {
     [2, 'Blaze', 4, 'good'],
     [1, 'Water', 0.25, 'bad'],
   ]);
+});
+
+it('tells whether a good matchup leans on offense or defense', () => {
+  const leans = (member: TypeName, opponent: TypeName): readonly unknown[] => {
+    team.value = [{ ...EMPTY_PICK, type1: member }];
+    return rowsAgainst({ ...EMPTY_PICK, type1: opponent }).map(({ lean }) => lean);
+  };
+  expect(leans('Fir', 'Gra')).toEqual(['balanced']);
+  expect(leans('Dar', 'Psy')).toEqual(['defense']);
+  // Only for the good ones.
+  expect(leans('Wat', 'Gra')).toEqual([null]);
+  expect(leans('Fir', 'Fir')).toEqual([null]);
 });
 
 it('names the real attacks of a member, the most effective first, without those that do not count', () => {
@@ -80,4 +94,20 @@ it('goes by nothing else once an opponent has shown four attacks', () => {
   expect(opponentOf(pick)?.attacks.map(({ name }) => name)).toEqual(['Ice', 'Dar', 'Nor']);
   team.value = [{ ...EMPTY_PICK, type1: 'Ele' }];
   expect(rowsAgainst(pick)[0]?.mightTake).toEqual([]);
+});
+
+it('uses the attack that does the most damage, and ranks by that where the better type is too weak', () => {
+  const golett = (ground: string): TeamMember =>
+    withMoveset({ type1: 'Gro', type2: 'Gho', attacks: [], species: 623 }, [
+      { type: 'Gro', name: ground },
+      { type: 'Nor', name: 'Giga Impact' },
+    ]);
+  const poison: Pick = { ...EMPTY_PICK, type1: 'Poi' };
+  chosenGame.value = findGame('sword-shield') ?? DEFAULT_GAME;
+  team.value = [golett('Mud-Slap'), golett('Earthquake')];
+  const [first, second] = rowsAgainst(poison);
+  expect(text(first?.deals)).toEqual(['Earthquake 3', 'Giga Impact 1']);
+  expect(first?.grade).toBe('very-good');
+  expect(text(second?.deals)).toEqual(['Giga Impact 1', 'Mud-Slap 3']);
+  expect(second?.grade).toBe('neutral');
 });

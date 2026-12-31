@@ -18,26 +18,104 @@
 .member {
   display: grid;
   gap: var(--space-3);
+  /* Stays clear of the question that is over the page while someone is being replaced. */
+  scroll-margin-top: calc(var(--tap) + 2 * var(--space-3));
+}
+
+/* As high with the button as without, so that nothing moves for it. */
+.title {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  min-height: var(--tap);
+}
+
+.title p {
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.title button {
+  flex: none;
+}
+
+/* The team can be longer than the screen, and it isn't clear without this what to do there. */
+.choosing {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--bg);
+  /* Covers the frames, which are wider. */
+  box-shadow: 0 0 0 var(--space-2) var(--bg);
+}
+
+@media (min-width: 88rem) and (min-height: 40rem) {
+  .title {
+    grid-column: 1 / -1;
+  }
+
+  .choosing {
+    position: static;
+    box-shadow: none;
+  }
+
+  .member {
+    scroll-margin-top: var(--space-2);
+  }
+}
+
+@media (max-width: 30rem) {
+  .title {
+    gap: var(--space-3);
+  }
+
+  .choosing h1 {
+    display: none;
+  }
+
+  .choosing p {
+    flex: 1;
+  }
+}
+
+/* Not worth replacing with the suggestion being looked at. */
+.staying {
+  opacity: 0.4;
 }
 
 /*
  * Covers the chosen square, so it is framed in the green of covered squares. The frame goes around the
  * member, just clear of the ring for a highlighted one, and takes no room of its own.
  */
-.covering {
+.covering,
+.candidate,
+.previewed {
   position: relative;
   isolation: isolate;
 }
 
-.covering::before {
+.covering::before,
+.candidate::before,
+.previewed::before {
   content: '';
   position: absolute;
   inset: -0.3125rem calc(-1 * var(--space-2));
   z-index: -1;
-  border: 2px solid var(--covered);
+  border: 2px solid var(--frame, var(--covered));
   border-radius: calc(var(--radius-l) + var(--space-2));
-  background: color-mix(in srgb, var(--covered) 16%, transparent);
+  background: color-mix(in srgb, var(--frame, var(--covered)) var(--tint, 16%), transparent);
   pointer-events: none;
+}
+
+/* Worth replacing, in the colour that what is gained has in the grid. The grid shows the filled one. */
+.candidate {
+  --frame: var(--accent);
+  --tint: 0%;
+}
+
+.previewed {
+  --frame: var(--accent);
+  --tint: 28%;
 }
 
 /* The buttons are stacked, as high as the pill. */

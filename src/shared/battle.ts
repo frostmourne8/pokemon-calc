@@ -1,5 +1,5 @@
-import type { AttackReport, Ratio } from './matchups';
-import { bestAttacks, matchupRatio, possibleAttacks } from './matchups';
+import type { AttackReport, Cutoffs, Ratio } from './matchups';
+import { bestAttacks, DEFAULT_CUTOFFS, matchupRatio, possibleAttacks, usedMatchup } from './matchups';
 import type { Pokemon } from './pokemon';
 import { pokemonTypes } from './pokemon';
 
@@ -44,26 +44,33 @@ export interface RankedMember {
   /** 1 is best; exact ties share a rank. */
   readonly rank: number;
   readonly summary: BattleSummary;
+  /** The used edge, unless it is good only for an attack that is too weak to use. */
+  readonly edge: Ratio;
 }
 
 /** Best edge first, then most damage dealt. A stalemate counts as an even edge. */
-function compareBattles(a: BattleSummary, b: BattleSummary): number {
-  const edgeA = a.usedEdge ?? 1;
-  const edgeB = b.usedEdge ?? 1;
+function compareBattles(a: Omit<RankedMember, 'rank'>, b: Omit<RankedMember, 'rank'>): number {
+  const edgeA = a.edge ?? 1;
+  const edgeB = b.edge ?? 1;
   if (edgeA !== edgeB) return edgeB > edgeA ? 1 : -1;
-  return b.bestUsed.multiplier - a.bestUsed.multiplier;
+  return b.summary.bestUsed.multiplier - a.summary.bestUsed.multiplier;
 }
 
 /** The team ordered by how well each does against the opponent with the attacks it has. */
-export function rankTeam(team: readonly Pokemon[], opponent: Pokemon): readonly RankedMember[] {
+export function rankTeam(
+  team: readonly Pokemon[],
+  opponent: Pokemon,
+  cutoffs: Cutoffs = DEFAULT_CUTOFFS,
+): readonly RankedMember[] {
   const battles = team.map((pokemon, memberIndex) => ({
     memberIndex,
     summary: battleSummary(pokemon, opponent),
+    edge: usedMatchup(pokemon, opponent, cutoffs),
   }));
   return battles
     .map((battle) => ({
       ...battle,
-      rank: 1 + battles.filter((other) => compareBattles(other.summary, battle.summary) < 0).length,
+      rank: 1 + battles.filter((other) => compareBattles(other, battle) < 0).length,
     }))
     .sort((a, b) => a.rank - b.rank);
 }

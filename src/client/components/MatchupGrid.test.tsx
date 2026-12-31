@@ -24,8 +24,8 @@ it('grades every square, with a different look for each grade', () => {
   render(<MatchupGrid chosen={signal<string | null>(null)} pokemon={P('Fir')} />);
   expect(screen.getAllByRole('button')).toHaveLength(284);
   const looks = [
-    'Grass/Bug: very good',
-    'Grass: good',
+    'Grass/Bug: very good (offensive)',
+    'Grass: good (balanced)',
     'Fire: neutral',
     'Water: bad',
     'Water/Rock: very bad',
@@ -33,17 +33,18 @@ it('grades every square, with a different look for each grade', () => {
   expect(new Set(looks).size).toBe(5);
 });
 
-it('marks only the extremes, each with its own arrows', () => {
+it('marks what each good square leans on, and the extremes with arrows', () => {
+  render(<MatchupGrid chosen={signal<string | null>(null)} pokemon={P('Ele/Ste')} />);
+  const marks = (name: string): readonly (string | null)[] =>
+    [...square(name).querySelectorAll('svg')].map((svg) => svg.getAttribute('data-mark'));
+  expect(marks('Water/Flying: good (offensive)')).toEqual(['offense']);
+  expect(marks('Fire: neutral')).toEqual([]);
+  cleanup();
   render(<MatchupGrid chosen={signal<string | null>(null)} pokemon={P('Fir')} />);
-  const arrows = (name: string): string | undefined => square(name).querySelector('svg')?.innerHTML;
-  const best = arrows('Grass/Bug: very good');
-  const worst = arrows('Water/Rock: very bad');
-  expect(best).toBeTruthy();
-  expect(worst).toBeTruthy();
-  expect(best).not.toBe(worst);
-  for (const name of ['Grass: good', 'Fire: neutral', 'Water: bad']) {
-    expect(square(name).childNodes).toHaveLength(0);
-  }
+  expect(marks('Grass: good (balanced)')).toEqual(['balanced']);
+  expect(marks('Grass/Bug: very good (offensive)')).toEqual(['offense', 'up']);
+  expect(marks('Water: bad')).toEqual([]);
+  expect(marks('Water/Rock: very bad')).toEqual(['down']);
 });
 
 it('has no button for combinations that no Pokémon has', () => {
@@ -90,7 +91,7 @@ it('shows how combinations not met by the max level will go, apart from those th
 
 it('marks common combinations', () => {
   render(<MatchupGrid chosen={signal<string | null>(null)} pokemon={P('Fir')} />);
-  expect(square('Grass: good').getAttribute('aria-description')).toBe('Common');
+  expect(square('Grass: good (balanced)').getAttribute('aria-description')).toBe('Common');
   render(<MatchupHelp />);
   expect(screen.getByText(/Common ones are outlined\./)).toBeTruthy();
 });
@@ -101,10 +102,10 @@ it('has no key', () => {
 });
 
 it.each([
-  ['Fir', 'Grass/Bug: very good', 'Very good: you deal 8× the damage you take'],
+  ['Fir', 'Grass/Bug: very good (offensive)', 'Very good: you deal 8× the damage you take (offensive)'],
   ['Fir', 'Water: bad', 'Bad: you take 4× the damage you deal'],
   ['Fir', 'Fire: neutral', 'Neutral: you deal as much damage as you take'],
-  ['Dar', 'Psychic: very good', "Very good: it can't damage you"],
+  ['Dar', 'Psychic: very good (defensive)', "Very good: it can't damage you (defensive)"],
   ['Fig', 'Ghost: very bad', "Very bad: you can't damage it"],
   ['Nor', 'Ghost: neutral', 'Neutral: neither can damage the other'],
 ])('explains the chosen square for %s against %s', (pokemon, name, details) => {

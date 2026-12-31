@@ -89,6 +89,12 @@
   color: var(--on-covered);
 }
 
+/* Only good for an attack that is too weak to use, so it isn't counted. */
+.square.weak {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--covered) 38%, var(--surface));
+}
+
 /* While something is highlighted, everything else that is covered steps back. */
 .highlighting .covered {
   background: var(--strong-soft);
@@ -100,6 +106,14 @@
   border-color: transparent;
   background: var(--accent);
   color: var(--surface);
+}
+
+.highlighting .weak {
+  background: color-mix(in srgb, var(--strong-soft) 50%, var(--surface));
+}
+
+.square.weak.highlighted {
+  background: color-mix(in srgb, var(--accent) 35%, var(--surface));
 }
 
 /* A mark as well as a colour, unless the square already has a number. */
@@ -114,7 +128,7 @@
   background: var(--surface);
 }
 
-/* What a suggestion would add. The plus tells it from a highlighted square, which has a dot. */
+/* What a suggestion would add. The icon tells it from a highlighted square, which has a dot. */
 .square.filling {
   --on-grade: var(--surface);
   border-color: transparent;
@@ -150,6 +164,30 @@
 .square.veryBad {
   border-color: transparent;
   background: var(--bad);
+}
+
+/* Over the whole square, so that they don't move its text line. */
+.marks {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.square:is(.good, .veryGood) .marks {
+  color: #fff;
+}
+
+/* Side by side, inside the outline of a common one. */
+.veryGood .marks svg {
+  position: static;
+  width: 0.6875rem;
+  margin: 0;
+}
+
+.veryGood .marks .arrows {
+  width: 0.4375rem;
 }
 
 .arrows {

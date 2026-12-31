@@ -160,6 +160,11 @@ export function findAttack({ moves }: GameAttacks, name: string): Attack | null 
   return move ? toAttack(move) : null;
 }
 
+/** What a Pokémon evolves into next in the game, whichever way. */
+export function evolutionIds({ pokemon }: GameAttacks, id: number): readonly number[] {
+  return [...pokemon.values()].flatMap(([own, , from]) => (from === id ? [own] : []));
+}
+
 const knownDetails = new WeakMap<GameAttacks, Map<number, AttackDetails | null>>();
 
 /** The base stats of a Pokémon and every attack it can have, by how it learns it. */

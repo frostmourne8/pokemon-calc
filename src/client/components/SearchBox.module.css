@@ -30,7 +30,8 @@
   top: calc(100% + var(--space-1));
   right: 0;
   left: 0;
-  max-height: 24rem;
+  /* All results when each takes one line, with the border. */
+  max-height: calc(24rem + 2px);
   overflow-y: auto;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-s);

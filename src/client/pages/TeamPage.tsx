@@ -1,14 +1,16 @@
 import { computed } from '@preact/signals';
 import type { JSX } from 'preact';
-import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useId, useRef, useState } from 'preact/hooks';
 import { isGoodMatchup } from '../../shared/matchups';
 import { pairingCoverage, uniqueCounts } from '../../shared/team';
 import { pokemonTypes } from '../../shared/pokemon';
 import { AddPokemon } from '../components/AddPokemon';
 import { AttacksUsed } from '../components/AttacksUsed';
 import { CoverageGrid, CoverageHelp } from '../components/CoverageGrid';
+import { Evolutions } from '../components/Evolutions';
 import { PairingList } from '../components/PairingList';
 import { Section } from '../components/Results';
+import { signed } from '../components/SuggestionCounts';
 import { Suggestions } from '../components/Suggestions';
 import { TeamAttacks } from '../components/TeamAttacks';
 import { TeamPill } from '../components/TeamPill';
@@ -16,12 +18,14 @@ import { TypePlate } from '../components/TypePlate';
 import { byLines } from '../pokedex/pokedex';
 import type { AttacksState } from '../pokedex/use-attacks';
 import { useAttacks } from '../pokedex/use-attacks';
-import type { TeamMember } from '../state/picks';
+import type { Swap, TeamMember } from '../state/picks';
 import {
   chosenGame,
+  chosenOffer,
   coveragePairing,
   coverageSquare,
   cutoffs,
+  dropOffers,
   editMember,
   game,
   givenName,
@@ -30,6 +34,11 @@ import {
   MAX_TEAM,
   pokemonMember,
   previewedMember,
+  makeSwap,
+  pointedOffer,
+  shownOffer,
+  swapNote,
+  memberLabel,
   removeTeamMember,
   team,
   common,
@@ -112,6 +121,21 @@ function Unique({ index, name }: UniqueProps): JSX.Element | null {
   );
 }
 
+/** What the team would cover more, or less, with someone new in a member's place. */
+function SwapCounts({ swap }: { readonly swap: Swap }): JSX.Element {
+  return (
+    <span class={styles.unique}>
+      <span>
+        <strong>{signed(swap.all)}</strong> total
+      </span>
+      <small>{`${signed(swap.common)} common`}</small>
+    </span>
+  );
+}
+
+/** How a member looks while someone new is considered: worth replacing, the one whose swap the grid shows, or not. */
+type SwapLook = 'candidate' | 'previewed' | 'staying';
+
 interface MemberProps {
   readonly number: number;
   readonly pick: TeamMember;
@@ -121,10 +145,15 @@ interface MemberProps {
   readonly removing: boolean;
   readonly highlighted: boolean;
   readonly onToggleHighlight: () => void;
+  /** Being pointed at, or no longer. */
+  readonly onPreview: (active: boolean) => void;
   readonly onToggleEditing: () => void;
   readonly onChange: (pick: TeamMember) => void;
   readonly onRemoving: (removing: boolean) => void;
   readonly onRemove: () => void;
+  readonly swapLook: SwapLook | null;
+  /** Makes way for the newcomer that was chosen. */
+  readonly onReplace: () => void;
 }
 
 interface HeaderButtonsProps {
@@ -218,29 +247,45 @@ function HeaderButtons(props: HeaderButtonsProps): JSX.Element {
 
 function Member(props: MemberProps): JSX.Element {
   const { number, pick, attacks, editing, removing, highlighted, onChange } = props;
-  const { onToggleHighlight, onToggleEditing, onRemoving, onRemove } = props;
+  const { onToggleHighlight, onPreview, onToggleEditing, onRemoving, onRemove, swapLook, onReplace } = props;
   const pokemon = pickToPokemon(pick);
   const name = givenName(pick) ?? `Pokémon ${number}`;
   const { moveset } = withRealAttacks(pick);
   const nameInputId = useId();
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const focusName = useCallback(() => nameInputRef.current?.focus(), []);
   function open(): void {
     pokemonMember.value = number - 1;
   }
+  const swap = shownOffer.value?.swaps[number - 1];
+  const chosen = chosenOffer.value;
+  const look = swapLook ? styles[swapLook] : covering.value[number - 1] ? styles.covering : '';
   return (
-    <li class={`${styles.member} ${covering.value[number - 1] ? styles.covering : ''}`}>
+    <li class={`${styles.member} ${look ?? ''}`}>
       <div class={styles.row}>
         <TeamPill
           name={name}
           types={pokemon ? pokemonTypes(pokemon) : []}
           species={pick.species}
           heading
-          highlight={pokemon ? { on: highlighted, onToggle: onToggleHighlight } : undefined}
+          highlight={pokemon ? { on: highlighted, onToggle: onToggleHighlight, onPreview } : undefined}
           onOpen={pokemon ? open : undefined}
+          choice={
+            chosen && swap
+              ? {
+                  label: `Replace ${name} with ${chosen.name}, ${signed(swap.all)} total, ${signed(swap.common)} common`,
+                  onChoose: swapLook === 'staying' ? null : onReplace,
+                  onPreview,
+                }
+              : undefined
+          }
         >
           {removing ? (
             <span class={styles.asking} role="status">
               Remove it?
             </span>
+          ) : swap ? (
+            <SwapCounts swap={swap} />
           ) : (
             <Unique index={number - 1} name={name} />
           )}
@@ -257,9 +302,11 @@ function Member(props: MemberProps): JSX.Element {
       {!pokemon && <TypePlate pick={pick} />}
       {editing ? (
         <div class={styles.editor} role="group" aria-label={name}>
+          <Evolutions member={pick} onChange={onChange} focusAfter={focusName} />
           <div class={ui.field}>
             <label for={nameInputId}>Name (optional)</label>
             <input
+              ref={nameInputRef}
               id={nameInputId}
               type="text"
               autocomplete="off"
@@ -290,12 +337,24 @@ function Member(props: MemberProps): JSX.Element {
   );
 }
 
-function Coverage({ highlighted }: { readonly highlighted: readonly number[] }): JSX.Element {
+interface CoverageProps {
+  readonly highlighted: readonly number[];
+  /** Whose place someone new would take, to show what that changes. */
+  readonly swapPlace: number | null;
+}
+
+function Coverage({ highlighted, swapPlace }: CoverageProps): JSX.Element {
   // Members without a type can't be scored; keep each one's place in the team for its number.
   const members = scoredTeam(team.value).map((member) => ({
     ...member,
     highlighted: highlighted.includes(member.index),
   }));
+  const next = swapPlace === null ? undefined : shownOffer.value?.swaps[swapPlace]?.member;
+  const joining = next && pickToPokemon(next);
+  const swap =
+    next && joining
+      ? { out: members.findIndex(({ index }) => index === swapPlace), into: { label: memberLabel(next), pokemon: joining } }
+      : null;
   const uncoveredCommons = pairingCoverage(
     members.map((member) => member.pokemon),
     cutoffs.value,
@@ -306,7 +365,7 @@ function Coverage({ highlighted }: { readonly highlighted: readonly number[] }):
   return (
     <>
       <Section title="Coverage" help={<CoverageHelp />}>
-        <CoverageGrid members={members} mini />
+        <CoverageGrid members={members} swap={swap} mini />
       </Section>
       <Section title="Uncovered commons">
         <PairingList label="Uncovered commons" pairings={byLines(uncoveredCommons, game.value, chosenMaxLevel.value)} chosen={coverageSquare} />
@@ -322,6 +381,11 @@ function TeamForGame(): JSX.Element {
   /** How many were on the team when adding someone was started. */
   const [addingTo, setAddingTo] = useState<number | null>(null);
   const [highlighted, setHighlighted] = useState<readonly number[]>([]);
+  /** The member being pointed at, which is highlighted alone until the mouse leaves it. */
+  const [pointedAt, setPointedAt] = useState<number | null>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
+  /** The suggestion that was pressed, to go back to. */
+  const openerRef = useRef<HTMLElement | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   /** The member to focus once the list has re-rendered, so keyboard users keep their place. */
@@ -350,6 +414,7 @@ function TeamForGame(): JSX.Element {
     focusNextRef.current = index;
     setRemoving(null);
     setAddingTo(null);
+    setPointedAt(null);
     removeTeamMember(index);
     setHighlighted((current) =>
       current.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i)),
@@ -360,7 +425,63 @@ function TeamForGame(): JSX.Element {
     });
   }
 
+  const offer = shownOffer.value;
+  const chosen = chosenOffer.value;
+  const pointed = pointedOffer.value;
+  /** The best one, unless another that is worth replacing is pointed at, in the suggestion or in the team. */
+  const swapPlace = offer
+    ? ((pointed?.id === offer.id ? pointed.place : undefined) ??
+      (chosen && offer.good.find((place) => place === pointedAt)) ??
+      offer.good[0] ??
+      null)
+    : null;
+
+  function lookOf(index: number): SwapLook | null {
+    if (!offer) return null;
+    if (index === swapPlace) return 'previewed';
+    return offer.good.includes(index) ? 'candidate' : 'staying';
+  }
+
+  const chosenId = chosen?.id;
+  useEffect(() => {
+    if (chosenId === undefined) return undefined;
+    setRemoving(null);
+    swapNote.value = null;
+    const { activeElement } = document;
+    openerRef.current = activeElement instanceof HTMLElement ? activeElement : null;
+    // Where there is one column, the team is far above.
+    const best = listRef.current?.querySelector<HTMLElement>(`.${styles.previewed}`);
+    titleRef.current?.scrollIntoView({ block: 'nearest' });
+    best?.scrollIntoView({ block: 'nearest' });
+    best?.querySelector<HTMLElement>('[data-choice]')?.focus({ preventScroll: true });
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === 'Escape') cancelSwap();
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [chosenId]);
+
+  /** Goes back to the suggestion it was about. */
+  function cancelSwap(): void {
+    dropOffers();
+    setPointedAt(null);
+    openerRef.current?.focus();
+  }
+
+  function replace(index: number): void {
+    if (!chosen) return;
+    setPointedAt(null);
+    setEditing((current) => (current === index ? null : current));
+    makeSwap(chosen, index, 'team');
+    // The button that was pressed is gone.
+    listRef.current?.querySelectorAll('h2')[index]?.focus({ preventScroll: true });
+  }
+
   function toggleHighlight(index: number): void {
+    // Shows what the click did, though the mouse is still there.
+    setPointedAt(null);
     setHighlighted((current) =>
       current.includes(index) ? current.filter((i) => i !== index) : [...current, index],
     );
@@ -368,7 +489,23 @@ function TeamForGame(): JSX.Element {
 
   return (
     <div class={ui.workspace}>
-      <h1>Team</h1>
+      <div ref={titleRef} class={`${styles.title} ${chosen ? styles.choosing : ''}`}>
+        <h1>Team</h1>
+        <p role="status">
+          {chosen ? (
+            <>
+              Who makes way for <strong>{chosen.name}</strong>?
+            </>
+          ) : (
+            swapNote.value?.madeIn === 'team' && swapNote.value.text
+          )}
+        </p>
+        {chosen && (
+          <button type="button" onClick={cancelSwap}>
+            Cancel
+          </button>
+        )}
+      </div>
       <div class={`${ui.split} ${ui.columns}`}>
         <div class={`${styles.team} ${ui.column}`}>
           {adding ? (
@@ -393,9 +530,16 @@ function TeamForGame(): JSX.Element {
                     attacks={attacks}
                     editing={editing === index}
                     removing={removing === index}
-                    highlighted={highlighted.includes(index)}
+                    highlighted={!offer && highlighted.includes(index)}
+                    swapLook={lookOf(index)}
+                    onReplace={() => {
+                      replace(index);
+                    }}
                     onToggleHighlight={() => {
                       toggleHighlight(index);
+                    }}
+                    onPreview={(active) => {
+                      setPointedAt(active ? index : null);
                     }}
                     onToggleEditing={() => {
                       setEditing(editing === index ? null : index);
@@ -429,7 +573,10 @@ function TeamForGame(): JSX.Element {
         </div>
         <div class={`${styles.panels} ${ui.spread}`}>
           <div class={`${ui.results} ${ui.column}`}>
-            <Coverage highlighted={highlighted} />
+            <Coverage
+              highlighted={offer ? [] : pointedAt === null ? highlighted : [pointedAt]}
+              swapPlace={swapPlace}
+            />
           </div>
           <div class={`${ui.results} ${ui.column}`}>
             <Suggestions />

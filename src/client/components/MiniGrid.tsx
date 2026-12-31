@@ -6,7 +6,7 @@ import { TYPE_COLORS } from '../type-colors';
 import styles from './MiniGrid.module.css';
 
 /** `covered` steps back to `faded` while something is highlighted. */
-export type MiniKind = 'open' | 'covered' | 'faded' | 'highlighted' | 'filling';
+export type MiniKind = 'open' | 'weak' | 'covered' | 'faded' | 'highlighted' | 'filling' | 'losing';
 
 interface MiniGridProps {
   /** The real one, which this stands in for while it is out of view. */
@@ -71,7 +71,7 @@ function Squares({ kinds }: Pick<MiniGridProps, 'kinds'>): JSX.Element {
 /** A small copy of the grid in the corner while the real one is out of view. Pressing it goes there. */
 export function MiniGrid({ grid, kinds }: MiniGridProps): JSX.Element | null {
   const away = useAway(grid);
-  if (!away || [...kinds.values()].every((kind) => kind === 'open')) return null;
+  if (!away || [...kinds.values()].every((kind) => kind === 'open' || kind === 'weak')) return null;
   return (
     <button
       type="button"
