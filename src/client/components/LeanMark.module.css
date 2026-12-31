@@ -1,0 +1,25 @@
+.mark {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: currentcolor;
+}
+
+.line {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+.note {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note .mark {
+  vertical-align: -0.125rem;
+}
