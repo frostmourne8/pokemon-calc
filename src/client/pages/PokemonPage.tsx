@@ -137,7 +137,7 @@ export function PokemonPage(): JSX.Element {
       ) : (
         <div class={styles.body}>
           <div class={`${styles.panel} ${styles.info}`}>
-            <PokemonInfo pick={pick} details={details} />
+            <PokemonInfo pick={pick} details={details} onChooseEntry={chooseEntry} />
           </div>
           <div class={styles.side}>
             {pokemon && (

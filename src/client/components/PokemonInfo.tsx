@@ -4,11 +4,13 @@ import { defences } from '../../shared/matchups';
 import type { Pokemon } from '../../shared/pokemon';
 import { pokemonTypes } from '../../shared/pokemon';
 import type { AttackDetails } from '../pokedex/attacks';
+import type { DexEntry } from '../pokedex/pokedex';
 import { findPokemon } from '../pokedex/pokedex';
 import type { TeamMember } from '../state/picks';
 import { game, givenName } from '../state/picks';
 import { pickToPokemon } from '../state/pick-attacks';
 import { BaseStats } from './BaseStats';
+import { EvolutionLine } from './EvolutionLine';
 import { NamePill } from './NamePill';
 import styles from './PokemonInfo.module.css';
 import { ResultRow, Section } from './Results';
@@ -36,10 +38,12 @@ interface PokemonInfoProps {
   readonly pick: TeamMember;
   /** Null for a made-up Pokémon, and until they are loaded. */
   readonly details: AttackDetails | null;
+  /** Goes to another of its evolution line. */
+  readonly onChooseEntry: (entry: DexEntry) => void;
 }
 
 /** Who it is and how it does, whatever else is on the page. */
-export function PokemonInfo({ pick, details }: PokemonInfoProps): JSX.Element {
+export function PokemonInfo({ pick, details, onChooseEntry }: PokemonInfoProps): JSX.Element {
   const pokemon = pickToPokemon(pick);
   const entry = pick.species === undefined ? undefined : findPokemon(pick.species, game.value);
   const name = givenName(pick) ?? entry?.name;
@@ -71,6 +75,8 @@ export function PokemonInfo({ pick, details }: PokemonInfoProps): JSX.Element {
             <Sprite id={entry.id} size={ART_SIZE} />
           </span>
         )}
+        {/* Above what can differ in height, so that going through a line doesn't move it. */}
+        {entry && <EvolutionLine entry={entry} onChoose={onChooseEntry} />}
         {entry && entry.level !== null && <p>{`Catchable at level ${entry.level}`}</p>}
         {entry?.hardToGet.map(({ kind, text }) => (
           <p key={kind} class={styles.hard}>

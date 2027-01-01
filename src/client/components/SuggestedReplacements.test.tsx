@@ -6,7 +6,8 @@ import { loadAttacks } from '../pokedex/attacks';
 import { pokedexFor } from '../pokedex/pokedex';
 import { TeamPage } from '../pages/TeamPage';
 import type { TeamMember } from '../state/picks';
-import { chosenGame, coverageSquare, EMPTY_PICK, pickPokemon, resetPicks, team } from '../state/picks';
+import { caught } from '../state/caught';
+import { chosenGame, chosenMaxLevel, coverageSquare, EMPTY_PICK, pickPokemon, resetPicks, suggestCaught, team } from '../state/picks';
 
 const GAME = findGame('scarlet-violet') ?? DEFAULT_GAME;
 const NAMES = ['Corviknight', 'Salazzle', 'Azumarill', 'Garchomp', 'Pawniard', 'Ampharos'];
@@ -29,10 +30,12 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   resetPicks();
+  caught.value = {};
 });
 
 const boxes = (): readonly HTMLElement[] =>
   within(screen.getByRole('list', { name: 'Suggested replacements' })).getAllByRole('button', { name: /^Swap in / });
+const boxesOrNone = (): readonly HTMLElement[] => screen.queryAllByRole('button', { name: /^Swap in / });
 const labelOf = (element: Element | null | undefined): string => element?.getAttribute('aria-label') ?? '';
 const newcomer = (element: HTMLElement | undefined): string => /^Swap in ([^,]+)/.exec(labelOf(element))?.[1] ?? '';
 const total = (element: HTMLElement | undefined): number => Number(/ \+(\d+) total/.exec(labelOf(element))?.[1]);
@@ -122,6 +125,46 @@ it('shows the swap for whoever is pointed at among those it could replace', () =
   if (!other) throw new Error('No other');
   point(other);
   expect(change()).toBe(total(best()));
+});
+
+describe('with only caught on', () => {
+  const have = (...names: readonly string[]): void => {
+    void act(() => {
+      caught.value = { [GAME.id]: names.map((name) => member(name).species ?? 0) };
+      suggestCaught.value = true;
+    });
+  };
+  /** The best of each line. */
+  const suggested = (): readonly string[] =>
+    screen.queryAllByRole('list', { name: /^Who .+ could replace$/ }).map((row) => /^Who (.+) could/.exec(labelOf(row))?.[1] ?? '');
+
+  it('suggests what those you caught evolve into', () => {
+    have('Cacnea');
+    expect(suggested()).toEqual(['Cacturne']);
+    expect(labelOf(best())).toContain("not caught, but evolves from one you've caught");
+  });
+
+  it('looks more than one evolution ahead', () => {
+    have('Sprigatito');
+    expect(suggested()).toEqual(['Meowscarada']);
+  });
+
+  it('suggests nothing that it evolved from, or that only shares its line', () => {
+    have('Vaporeon');
+    expect(suggested().filter((name) => name !== 'Vaporeon')).toEqual([]);
+    for (const box of boxesOrNone().filter((one) => newcomer(one) !== 'Vaporeon')) {
+      expect(labelOf(box)).toMatch(/, not caught(,|$)/);
+      expect(labelOf(box)).not.toContain('but evolves');
+    }
+  });
+
+  it('leaves out evolutions above the max level', () => {
+    have('Cacnea');
+    void act(() => {
+      chosenMaxLevel.value = 31;
+    });
+    expect(suggested()).not.toContain('Cacturne');
+  });
 });
 
 describe('pressing one of those it could replace', () => {

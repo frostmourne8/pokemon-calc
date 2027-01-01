@@ -89,6 +89,8 @@ export interface AttackSource {
 export interface Limits {
   /** Only these; null for any. */
   readonly caught: ReadonlySet<number> | null;
+  /** With `caught`, these count too: what those can evolve into. */
+  readonly evolved?: ReadonlySet<number>;
   /** Only those known to be had by this level; null for any. */
   readonly maxLevel: number | null;
 }
@@ -97,6 +99,11 @@ const NO_LIMITS: Limits = { caught: null, maxLevel: null };
 
 export function isCaught({ id }: DexEntry, { caught }: Limits): boolean {
   return caught === null || caught.has(id);
+}
+
+/** Whether it only takes evolving one that is caught. */
+export function isEvolved({ id }: DexEntry, { caught, evolved }: Limits): boolean {
+  return caught !== null && !caught.has(id) && evolved?.has(id) === true;
 }
 
 export function isInLevel({ level }: DexEntry, { maxLevel }: Limits): boolean {
@@ -314,7 +321,7 @@ export function suggestReplacements(
     if (!best) return [];
     const good = ranked.filter(({ fill }) => fill.coversRequired && addsAny(fill, goal)).map(({ place }) => place);
     const pick = source.toPick(entry, best.fill.attacks.map(({ name }) => name));
-    const available = isCaught(entry, limits) && isInLevel(entry, limits);
+    const available = (isCaught(entry, limits) || isEvolved(entry, limits)) && isInLevel(entry, limits);
     const adds = addsAny(best.fill, goal);
     return [{ ...best.fill, entry, pick, types, strengths, attacks: toTypes(pick.attacks), adds, available, swaps, good }];
   }
@@ -325,7 +332,13 @@ export function suggestReplacements(
       const replacements = entries.flatMap(toReplacement);
       const [best] = replacements
         .filter(({ available }) => available)
-        .sort((a, b) => compare(a, b) || b.entry.stage - a.entry.stage);
+        .sort(
+          (a, b) =>
+            compare(a, b) ||
+            // No need to evolve it for the same.
+            Number(isEvolved(a.entry, limits)) - Number(isEvolved(b.entry, limits)) ||
+            b.entry.stage - a.entry.stage,
+        );
       return best?.coversRequired ? [{ members: replacements, best }] : [];
     });
 

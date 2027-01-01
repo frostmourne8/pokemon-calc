@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { isTeamFull, suggestExtras, suggestionGoal, suggestionView } from '../state/picks';
+import { isTeamFull, suggestCaught, suggestExtras, suggestionGoal, suggestionView } from '../state/picks';
 import { kindOf } from '../suggestion-text';
 import { Help } from './Help';
 
@@ -17,6 +17,7 @@ export function SuggestionHelp(): JSX.Element {
           <p>{`Your team is full, so these take someone's place. Each number is how many more ${kind}type combinations your team would cover after the best swap: what the new one adds with ${attacks}, less what only the old one covered.`}</p>
           <p>Point at one to see the swap in the grid, and in your team what replacing each member would do. Those worth replacing are framed. Point at one beside &quot;Replaces&quot; to see that swap instead, or press it to make it.</p>
           <p>Choose one, and then who on your team makes way. That one is gone then, with its attacks and name.</p>
+          {suggestCaught.value && <p>What those you&apos;ve caught can evolve into counts as caught here.</p>}
           <p>Faded ones add nothing, or don&apos;t fit the square, level or caught list you&apos;re filtering by.</p>
         </>
       ) : forTeammates ? (

@@ -1,0 +1,17 @@
+.line {
+  width: 100%;
+}
+
+/* Three stages fit, even with a long name, beside each other in the panel. */
+.line > div {
+  justify-content: center;
+}
+
+.line [data-member] {
+  min-width: 4.625rem;
+}
+
+.line [data-testid='name-pill'] {
+  padding-inline: var(--space-1);
+  font-size: 0.75rem;
+}

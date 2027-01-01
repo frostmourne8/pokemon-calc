@@ -1,6 +1,6 @@
 import type { Pokemon } from '../../shared/pokemon';
 import type { Limits, Suggestion } from '../pokedex/teammates';
-import { isCaught } from '../pokedex/teammates';
+import { isCaught, isEvolved } from '../pokedex/teammates';
 import type { SuggestionGoal } from '../state/picks';
 import { pairingName } from '../suggestion-text';
 import { HardToGetMarks } from './HardToGet';
@@ -28,7 +28,7 @@ export function suggestionBox(
   const notes = [
     ...(required && !coversRequired ? [`but doesn't cover ${pairingName(required)}`] : []),
     ...(level === null ? [] : [`from level ${level}`]),
-    ...(isCaught(entry, limits) ? [] : ['not caught']),
+    ...(isCaught(entry, limits) ? [] : [isEvolved(entry, limits) ? "not caught, but evolves from one you've caught" : 'not caught']),
     ...entry.hardToGet.map(({ text }) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`),
   ];
   return {

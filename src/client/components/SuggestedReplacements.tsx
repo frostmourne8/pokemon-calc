@@ -7,6 +7,7 @@ import type { Replacement, ReplacementLine, SuggestOptions } from '../pokedex/te
 import { suggestReplacements } from '../pokedex/teammates';
 import { pokedexFor } from '../pokedex/pokedex';
 import { caughtHere } from '../state/caught';
+import { evolvedFromCaught } from '../state/evolve';
 import type { SwapOffer } from '../state/picks';
 import {
   chosenOffer,
@@ -58,7 +59,8 @@ export function SuggestedReplacements({ options, teamKey }: SuggestedReplacement
   const { cutoffs, game, goal, maxLevel, required } = options;
   const useExtras = suggestExtras.value;
   const caught = suggestCaught.value ? caughtHere.value : null;
-  const limits = { caught, maxLevel };
+  const evolved = evolvedFromCaught.value;
+  const limits = { caught, evolved, maxLevel };
   const attacks = gameAttacks.value;
   const source = suggestedAttacks(useExtras);
   const families = familiesOnTeam(options);
@@ -66,7 +68,7 @@ export function SuggestedReplacements({ options, teamKey }: SuggestedReplacement
   const found = useMemo(
     () => suggestReplacements(options, source, limits, team.value.length, families),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- teamKey stands for members, familyKey for families
-    [teamKey, familyKey, cutoffs, game, goal, required, useExtras, caught, maxLevel, attacks],
+    [teamKey, familyKey, cutoffs, game, goal, required, useExtras, caught, evolved, maxLevel, attacks],
   );
   const { lines } = found;
   const filters = `${gameWithoutIt(game)} ${goal} ${useExtras} ${caught !== null} ${maxLevel ?? ''} ${required ? pairingName(required) : ''}`;

@@ -165,6 +165,11 @@ export function evolutionIds({ pokemon }: GameAttacks, id: number): readonly num
   return [...pokemon.values()].flatMap(([own, , from]) => (from === id ? [own] : []));
 }
 
+/** What a Pokémon evolves from in the game. */
+export function evolvesFrom({ pokemon }: GameAttacks, id: number): number | null {
+  return pokemon.get(id)?.[2] ?? null;
+}
+
 const knownDetails = new WeakMap<GameAttacks, Map<number, AttackDetails | null>>();
 
 /** The base stats of a Pokémon and every attack it can have, by how it learns it. */

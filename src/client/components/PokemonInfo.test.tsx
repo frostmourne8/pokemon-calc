@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/preact';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mainGameOf } from '../../shared/games';
 import { pokedexFor } from '../pokedex/pokedex';
 import { includeDlc, resetPicks } from '../state/picks';
@@ -17,7 +17,7 @@ function show(name: string): HTMLElement {
   if (!entry) throw new Error(`No ${name}`);
   const [type1 = null, type2 = null] = entry.types;
   const { baseElement } = render(
-    <PokemonInfo pick={{ name: '', type1, type2, attacks: [], species: entry.id }} details={null} />,
+    <PokemonInfo pick={{ name: '', type1, type2, attacks: [], species: entry.id }} details={null} onChooseEntry={vi.fn()} />,
   );
   return baseElement as HTMLElement;
 }
@@ -37,7 +37,7 @@ it('puts the name above the picture', () => {
   const container = show('Pikachu');
   const picture = container.querySelector('img');
   if (!picture) throw new Error('No picture');
-  const order = screen.getByText('Pikachu').compareDocumentPosition(picture);
+  const order = screen.getAllByTestId('name-pill')[0]?.compareDocumentPosition(picture) ?? 0;
   expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 

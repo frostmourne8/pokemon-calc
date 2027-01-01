@@ -76,6 +76,24 @@ export function MemberButton({ member }: { readonly member: FamilyMember }): JSX
   );
 }
 
+/** An evolution line, with an arrow before each stage but the first. */
+export function MemberRow({ members }: Pick<Family, 'members'>): JSX.Element {
+  return (
+    <div class={styles.members}>
+      {members.map((member, index) => (
+        <Fragment key={member.id}>
+          {index > 0 && members[index - 1]?.stage !== member.stage && (
+            <span class={styles.arrow} aria-hidden="true">
+              ›
+            </span>
+          )}
+          <MemberButton member={member} />
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
 interface PokemonFamiliesProps {
   readonly label: string;
   readonly families: readonly Family[];
@@ -90,18 +108,7 @@ export function PokemonFamilies({ label, families }: PokemonFamiliesProps): JSX.
       <ul class={styles.families} aria-label={label}>
         {shown.map(({ key, members, details }) => (
           <li key={key} class={styles.family}>
-            <div class={styles.members}>
-              {members.map((member, index) => (
-                <Fragment key={member.id}>
-                  {index > 0 && members[index - 1]?.stage !== member.stage && (
-                    <span class={styles.arrow} aria-hidden="true">
-                      ›
-                    </span>
-                  )}
-                  <MemberButton member={member} />
-                </Fragment>
-              ))}
-            </div>
+            <MemberRow members={members} />
             {details}
           </li>
         ))}

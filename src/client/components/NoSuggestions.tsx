@@ -25,7 +25,7 @@ export function NoSuggestions({ options, found, replacing = false }: NoSuggestio
   }
   if (found.gapCount === 0) return <p>{noGaps(options)}</p>;
   const byLevel = maxLevel === null ? '' : ` ${caught ? 'and' : 'you'} can have by level ${maxLevel}`;
-  const nobody = `No Pokémon${caught ? " you've caught" : ''}${byLevel}`;
+  const nobody = `No Pokémon${caught ? ` you've caught${replacing ? ', evolved or not,' : ''}` : ''}${byLevel}`;
   const limit = suggestExtras.value ? 'at this cutoff' : 'without extra attacks';
   const adds = `adds any ${kindOf(goal)}coverage${replacing ? ' in place of anyone' : ''}`;
   if (!required) return <p>{`${nobody} ${adds} ${limit}.`}</p>;

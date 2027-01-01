@@ -548,3 +548,54 @@ describe('a real Pokémon', () => {
     }
   });
 });
+
+describe('evolutions', () => {
+  const line = (): readonly HTMLElement[] =>
+    within(screen.getByRole('group', { name: 'Evolutions' })).getAllByRole('button');
+  const label = (button: HTMLElement): string => button.getAttribute('aria-label') ?? '';
+  const names = (): readonly (string | undefined)[] => line().map((one) => /^Show ([^,]+)/.exec(label(one))?.[1]);
+  const current = (): readonly string[] =>
+    line().filter((one) => one.getAttribute('aria-pressed') === 'true').map(label);
+  const press = (name: RegExp): void => {
+    fireEvent.click(screen.getByRole('button', { name }));
+  };
+
+  beforeEach(() => {
+    chosenGame.value = findGame('scarlet-violet') ?? DEFAULT_GAME;
+  });
+
+  it('shows the whole line, and goes to the one that is pressed', () => {
+    pokemonPick.value = { species: 444, type1: 'Dra', type2: 'Gro', attacks: [] };
+    render(<PokemonPage />);
+    expect(names()).toEqual(['Gible', 'Gabite', 'Garchomp']);
+    expect(current()).toEqual([expect.stringContaining('Gabite')]);
+    press(/^Show Garchomp/);
+    expect(pokemonPick.value.species).toBe(445);
+    expect(screen.getByText('Mach Pokémon')).toBeTruthy();
+    expect(names()).toEqual(['Gible', 'Gabite', 'Garchomp']);
+    expect(current()).toEqual([expect.stringContaining('Garchomp')]);
+    press(/^Show Gible/);
+    expect(pokemonPick.value.species).toBe(443);
+  });
+
+  it('leaves the team alone when it starts from a member', () => {
+    const member: TeamMember = { species: 444, name: 'Chomps', type1: 'Dra', type2: 'Gro', attacks: [] };
+    team.value = [member];
+    pokemonMember.value = 0;
+    render(<PokemonPage />);
+    // It is shown already.
+    press(/^Show Gabite/);
+    expect(pokemonMember.value).toBe(0);
+    press(/^Show Garchomp/);
+    expect(pokemonMember.value).toBe('custom');
+    expect(pokemonPick.value.species).toBe(445);
+    expect(team.value).toEqual([member]);
+  });
+
+  it('has none for a Pokémon without any', () => {
+    pokemonPick.value = { species: 132, type1: 'Nor', type2: null, attacks: [] };
+    render(<PokemonPage />);
+    expect(screen.getByText('Transform Pokémon')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Evolutions' })).toBeNull();
+  });
+});

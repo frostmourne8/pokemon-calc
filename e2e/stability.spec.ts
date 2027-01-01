@@ -244,6 +244,21 @@ test('pointing at members highlights what they cover and moves nothing', async (
   await expect(highlighted).toHaveCount(0);
 });
 
+test('going through an evolution line leaves it where it is', async ({ page }) => {
+  await page.goto('/');
+  const search = page.getByRole('combobox', { name: 'Search by name' });
+  await search.fill('Gible');
+  await search.press('Enter');
+  const line = page.getByRole('group', { name: 'Evolutions' }).getByRole('button');
+  await expect(line).toHaveCount(3);
+  // What is below goes by who it is.
+  const below = '[class*="side"]';
+  for (const index of [1, 2, 0]) {
+    await expectNothingMoves(page, `evolution ${index}`, () => line.nth(index).click(), below);
+    await expect(line.nth(index)).toHaveAttribute('aria-pressed', 'true');
+  }
+});
+
 test('changing tab leaves the tab names where they are', async ({ page }) => {
   await page.goto('/');
   for (const name of ['Battle', 'Team', 'Caught', 'Type chart', 'Pokémon']) {

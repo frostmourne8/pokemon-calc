@@ -52,7 +52,7 @@ screen** in the browser menu.
   **Find by type**, beside it on every tab, lists the game's Pokémon that have one or two types you pick; types that
   no Pokémon has together can't be picked.
 - The **Pokémon** tab is all about one Pokémon. Choose one from your team, by name, or by type. A panel says who it is: types,
-  what kind of Pokémon, art, how soon you can have it, defences and base stats. Beside it is the grid, with the four attacks it goes by and
+  what kind of Pokémon, art, its evolution line (press one to go to it), how soon you can have it, defences and base stats. Beside it is the grid, with the four attacks it goes by and
   every common type combination it is good or bad against. Choose one to see it in the grid.
 - Below the grid is every attack it can learn in the chosen game, with the type, power, whether that goes by
   Attack or Special Attack, and PP, split into leveling up, TMs (with TRs or HMs), and other ways such as tutors, eggs and
@@ -87,7 +87,8 @@ screen** in the browser menu.
   that would be unique to it, and how many are common. Below, for the best of the line: all it covers, the
   common combinations it adds, and whose unique squares it overlaps. Point at a Pokémon to see
   the squares it would fill, marked in the grid with why it is good there, and what each member's unique count would become.
-  **Only caught** suggests only what you have checked off; the rest of each evolution line shows faded.
+  **Only caught** suggests only what you have checked off; the rest of each evolution line shows faded. Replacements
+  for a full team can also be what those evolve into.
   Each box also shows the lowest level you can have the Pokémon at (**Lv. 15**), by finding, evolving or
   breeding it, in any version of the game. **Max level**, in the settings, suggests only those you can have by then, and counts
   only the type combinations you'd meet by then: coverage, uniques and commons all go by what can be caught
